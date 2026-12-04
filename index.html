@@ -652,6 +652,10 @@ function fmtShort(d){return d.toLocaleDateString('en-SG',{day:'numeric',month:'s
         } }
    AI keys are deliberately NOT synced — they stay in this browser's localStorage.
    ============================================= */
+/* Early access: the quizzes, Quiz History tab, Syllabus Library, PDF upload and
+   AI key / level settings are hidden. Set to true to bring them all back.
+   Saved quiz history and chapters are kept either way. */
+const STUDY_AI_ENABLED=false;
 const FIREBASE_CONFIG={
   apiKey:'AIzaSyCOSHfTWB46zHQClFwmPgmolY_49pUf4sg',
   authDomain:'stackle-9b34f.firebaseapp.com',
@@ -1842,7 +1846,7 @@ function openBlockSheet(a){
  *  not just "any quiz for this chapter" — so results only show for blocks the student
  *  actually completed a quiz for. */
 function findQuizAttemptForAssignment(a){
-  if(!a.quizAttemptId) return null;
+  if(!STUDY_AI_ENABLED || !a.quizAttemptId) return null;
   const t = variableTasks.find(x=>x.id===a.taskId);
   if(!t) return null;
   const ch = examChaps(t)[a.sessionIndex];
@@ -2230,7 +2234,7 @@ function buildTasksTable(taskList, overdue){
           ${chaps.map((c,i)=>{
             const cacheKey = c._sourceFile ? (t.id+'|'+c._sourceFile) : null;
             const hasCachedPdf = cacheKey && !!pdfCache[cacheKey];
-            const pdfIcon = c._sourceFile
+            const pdfIcon = STUDY_AI_ENABLED && c._sourceFile
               ? (hasCachedPdf
                   ? `<button data-viewpdf="${cacheKey.replace(/"/g,'&quot;')}" title="Open source PDF: ${c._sourceFile}"
                        style="border:none;background:none;padding:0 2px;cursor:pointer;font-size:12px;line-height:1;flex-shrink:0;">📄</button>`
@@ -3710,7 +3714,7 @@ function openEditTaskModal(task){
     </div>` : '';
 
   const aiPanel = isExam ? `
-    ${syllabusPanel}
+    ${STUDY_AI_ENABLED ? `${syllabusPanel}
     <div class="ai-panel">
       <div class="ai-panel-head">
         <span class="ai-panel-title">🤖 Or: AI Study Planner</span>
@@ -3729,7 +3733,7 @@ function openEditTaskModal(task){
         : `<div style="font-size:13px;color:var(--ink-soft);">
              Not in the library above? Add an AI API key in Settings (⚙️) to enable PDF upload — choose Claude or the free Gemini tier.
            </div>`}
-    </div>
+    </div>` : ''}
     <button class="btn btn-ghost" id="editChapsBtn" style="margin-bottom:10px;font-size:13px;">
       📝 ${chapCount>0?`Edit chapters (${chapCount})`:'Add chapters'}<span style="font-size:11px;color:var(--ink-faint);"> ${chapMin?fmtHrs(chapMin)+' total':''}</span>
     </button>` : `
@@ -4149,7 +4153,9 @@ function openSettingsModal(){
 
   openModal(`
     <h3 style="margin-bottom:4px;">Settings</h3>
-    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:16px;">Study caps and AI configuration.</div>
+    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:16px;">${STUDY_AI_ENABLED?'Study caps and AI configuration.':'Your study hours.'}</div>
+
+    <div style="display:${STUDY_AI_ENABLED?'block':'none'};">
 
     <div style="background:var(--lav-soft);border-radius:12px;padding:14px 16px;margin-bottom:18px;">
       <div style="font-size:12px;font-weight:800;color:var(--lav);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">🤖 AI Provider</div>
@@ -4205,13 +4211,15 @@ function openSettingsModal(){
       </div>
     </div>
 
+    </div>
+
     <div style="font-size:12px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;">📅 Ideal daily study hours</div>
     <div style="font-size:12px;color:var(--ink-soft);margin:-4px 0 10px;line-height:1.45;">Stackle aims to keep each day within these hours. If a deadline is close, it will add more study time so everything is done <b>before</b> the deadline.</div>
     <div class="field"><label>Ideal study hours — school days</label><input id="setSchool" type="number" min="1" max="12" step="0.5" value="${schoolDayCapHours}"></div>
     <div class="field"><label>Ideal study hours — non-school days</label><input id="setNonSchool" type="number" min="1" max="14" step="0.5" value="${nonSchoolDayCapHours}"></div>
 
     <button class="btn btn-ghost" id="setReplayTut" style="width:100%;margin:6px 0 4px;border:1px dashed var(--line-strong);">🎓 Replay setup tutorial</button>
-    <div style="font-size:11.5px;color:var(--ink-faint);margin-bottom:10px;">${CLOUD?'☁️ Your schedule, quizzes and stickers sync across devices. AI keys stay on this device only.':'💾 Cloud sync is off — data is saved in this browser only.'}</div>
+    <div style="font-size:11.5px;color:var(--ink-faint);margin-bottom:10px;">${CLOUD?(STUDY_AI_ENABLED?'☁️ Your schedule, quizzes and stickers sync across devices. AI keys stay on this device only.':'☁️ Your schedule and stickers sync across devices.'):'💾 Cloud sync is off — data is saved in this browser only.'}</div>
     <div class="modal-actions">
       <button class="btn btn-accent" id="setSave">Save</button>
       <button class="btn btn-ghost"  id="mClose">Cancel</button>
@@ -4388,7 +4396,7 @@ async function openQuizModal(a){
   // If the source PDF is no longer cached (e.g. page was reloaded), the generate
   // step below throws a clear PDF_EXPIRED error with a fallback to manual rating.
   // Manually-added chapters (no PDF at all) skip straight to manual rating.
-  if(!getApiKey() || !ch.hasPdfContent){
+  if(!STUDY_AI_ENABLED || !getApiKey() || !ch.hasPdfContent){
     openConfidenceModal(a);
     return;
   }
@@ -4842,7 +4850,7 @@ function renderTutorial(){
     const list=variableTasks.map(t=>`<li>✓ <b>${tutEsc(t.name)}</b> · ${t.type==='exam'?'Exam':'Task'} · due ${tutEsc(t.dueDate)}</li>`).join('');
     inner=`<div class="tut-dots">${dots}</div><div class="tut-kicker">Step 2 of 3</div>
       <h3>Your tasks &amp; exams</h3>
-      <p>Add homework, assignments or exams with a due date and a start/end time. For exams you can load chapters straight from the built-in MOE syllabus library. Stackle spreads study blocks through your free time before each deadline.</p>
+      <p>Add homework or assignments with a due date and the hours they need. For exams, add the chapters you need to revise. ${STUDY_AI_ENABLED?'You can also load them from the built-in MOE syllabus library. ':''}Stackle spreads study blocks through your free time before each deadline.</p>
       <button class="tut-accent" data-act="addtask">➕ Add a task or exam</button>
       ${list?`<ul class="tut-done">${list}</ul>`:''}
       <div class="tut-row"><button class="tut-ghost" data-act="back">← Back</button>
@@ -4851,10 +4859,10 @@ function renderTutorial(){
   }else if(s===3){
     inner=`<div class="tut-dots">${dots}</div><div class="tut-kicker">Step 3 of 3</div>
       <h3>Set your study time</h3>
-      <p>Open Settings, pick your level (so you see the right syllabus), and choose your ideal study hours per day — fewer on school days, more on weekends. Stackle can go over this when a deadline is close.</p>
+      <p>Open Settings${STUDY_AI_ENABLED?', pick your level (so you see the right syllabus),':''} and choose your ideal study hours per day — fewer on school days, more on weekends. Stackle can go over this when a deadline is close.</p>
       <button class="tut-accent" data-act="settings">⚙️ Open Settings</button>
       <ul class="tut-done" style="${tut.settingsSaved?'':'display:none'}"><li>✓ Ideal hours: school days <b>${schoolDayCapHours}h</b> · other days <b>${nonSchoolDayCapHours}h</b>${studentLevel?' · level set':''}</li></ul>
-      <div class="tut-hint">Optional: you can also add an AI key there to unlock PDF study plans and quizzes.</div>
+      ${STUDY_AI_ENABLED?'<div class="tut-hint">Optional: you can also add an AI key there to unlock PDF study plans and quizzes.</div>':''}
       <div class="tut-row"><button class="tut-ghost" data-act="back">← Back</button>
         <button class="tut-primary" data-act="next" ${tut.settingsSaved?'':'disabled'}>Finish ✓</button></div>
       <div style="text-align:center;"><button class="tut-ghost" data-act="next">Keep defaults (${schoolDayCapHours}h / ${nonSchoolDayCapHours}h) &amp; finish</button></div>`;
@@ -4882,6 +4890,7 @@ function renderTutorial(){
    INIT
    ============================================= */
 function initApp(){
+  if(!STUDY_AI_ENABLED)document.querySelectorAll('[data-tab="quiz"],[data-dtab="quiz"]').forEach(b=>b.style.display='none');
   weekStart=mondayOf(new Date());viewStart=14;viewEnd=46;dayCount=7;currentTab='cal';
   if(!assignments.length)runScheduler();else renderWeek(); // keep saved blocks (manual moves, follow-ups, quiz links) instead of rebuilding on every login
   updateStats();
