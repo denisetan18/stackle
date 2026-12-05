@@ -225,8 +225,21 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .fp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fp-state{margin-left:auto;font-size:11px;font-weight:600;color:var(--ink-faint);white-space:nowrap;padding-left:8px;}
 #dsbFriends{margin-top:auto;border-bottom:none;padding-bottom:0;padding-top:12px;border-top:1px solid var(--line);}
-#friendsFloat{position:absolute;right:10px;bottom:44px;z-index:9;max-width:190px;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 11px;box-shadow:var(--sh);}
+#friendsFloat{position:absolute;right:10px;bottom:44px;z-index:9;width:210px;max-width:60%;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 11px;box-shadow:var(--sh);}
 #friendsFloat .fp-row{font-size:12px;padding:3px 0;}
+.fp-rank{width:20px;flex-shrink:0;text-align:center;font-size:12px;color:var(--ink-faint);}
+.fp-score{margin-left:auto;padding-left:6px;white-space:nowrap;font-size:11px;font-weight:500;color:var(--ink-faint);}
+.fp-score b{font-size:12.5px;color:var(--ink);}
+.fp-row.me .fp-name{color:var(--blue-text);}
+.fp-row.fp-note{color:var(--ink-faint);font-weight:500;font-size:12px;}
+.fp-row.fp-ask{color:var(--coral-text);}
+.fp-modes{display:flex;gap:4px;margin:2px 0 4px;}
+.fp-modes button{border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;}
+.fp-modes button.active{background:var(--ink);border-color:var(--ink);color:var(--card);}
+.friend-actions{display:flex;gap:6px;flex-shrink:0;}
+.friend-view-btn.primary{background:var(--mint);border-color:var(--mint);color:#fff;}
+.friend-sub{font-size:12px;font-weight:700;color:var(--ink-soft);margin-top:10px;}
+.friend-empty{font-size:13.5px;color:var(--ink-faint);padding:8px 0 12px;}
 .friend-card{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);}
 .friend-card:last-child{border-bottom:none;}
 .friend-avatar{width:36px;height:36px;border-radius:50%;
@@ -531,7 +544,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
           <div id="dsbUnscheduledList" style="font-size:12.5px;color:var(--ink-soft);"></div>
         </div>
         <div class="dsb-section" id="dsbFriends">
-          <div class="dsb-title">Friends</div>
+          <div class="dsb-title">Focus ranking <span class="dsb-sub">🍅 = 25 min block</span></div>
           <div id="dsbFriendsList"></div>
         </div>
       </div>
@@ -688,14 +701,8 @@ function fmtShort(d){return d.toLocaleDateString('en-SG',{day:'numeric',month:'s
    1. console.firebase.google.com → create a project → add a Web app, and copy its config below.
    2. Build → Authentication → Sign-in method → enable "Email/Password".
       (Stackle maps username → username@stackle.app; no real email is needed.)
-   3. Build → Firestore Database → create → then paste these Rules:
-        rules_version = '2';
-        service cloud.firestore { match /databases/{db}/documents {
-          match /users/{uid}     { allow read, write: if request.auth != null && request.auth.uid == uid; }
-          match /profiles/{name} { allow read: if request.auth != null;
-                                   allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-                                   allow update: if request.auth != null && resource.data.uid == request.auth.uid; }
-        } }
+   3. Build → Firestore Database → create → then paste the contents of the
+      firestore.rules file into the Rules tab and press Publish.
    AI keys are deliberately NOT synced — they stay in this browser's localStorage.
    ============================================= */
 /* Early access: the quizzes, Quiz History tab, Syllabus Library, PDF upload and
@@ -728,7 +735,7 @@ const profileCache={}; // cloud mode: username -> {displayName, stickers}
 function emptyUserData(){
   return{
     variableTasks:[],fixedSchedules:[],assignments:[],completedSlotsArr:[],stickers:{},
-    weeklyChecklist:[],dailyChecklist:[],notes:'',dayReminders:{},friends:[],
+    weeklyChecklist:[],dailyChecklist:[],notes:'',dayReminders:{},
     practiceQuizHistory:{},
     settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:''},
     tutorialDone:false,tutorialStep:0, // false => show the first-time guided setup. Older accounts have no flag, so they skip it.
@@ -782,7 +789,7 @@ async function signupUser(username,password,displayName){
       const uname=username.toLowerCase(),dn=displayName||username;
       const batch=fbDb.batch();
       batch.set(fbDb.collection('users').doc(cred.user.uid),{username:uname,displayName:dn,dataJson:JSON.stringify(emptyUserData()),deviceId:DEVICE_ID,updatedAt:Date.now()});
-      batch.set(fbDb.collection('profiles').doc(uname),{uid:cred.user.uid,displayName:dn,stickersJson:'{}'});
+      batch.set(fbDb.collection('profiles').doc(uname),{uid:cred.user.uid,displayName:dn});
       await batch.commit();
       return await startCloudSession(cred.user);
     }catch(e){return cloudErr(e);}
@@ -797,7 +804,7 @@ async function signupUser(username,password,displayName){
   return loginUser(username,password);
 }
 async function logoutUser(){
-  stopBeat();clearInterval(friendsTimer);Object.values(friendWatchers).forEach(off=>off());friendWatchers={};
+  stopBeat();clearInterval(friendsTimer);stopFriendships();
   if(currentUser){
     saveCurrentData();
     if(CLOUD){
@@ -838,7 +845,8 @@ async function startCloudSession(user){
   collectUserData();
   lastSavedJson=lastSyncedJson=JSON.stringify(ud);
   listenRemote();
-  refreshFriendProfiles();
+  publishProfile();
+  publishStickers();
   return null;
 }
 function collectUserData(){
@@ -851,7 +859,6 @@ function collectUserData(){
   ud.fixedSchedules=fixedSchedules;
   ud.assignments=assignments;
   ud.settings={schoolDayCapHours,nonSchoolDayCapHours,studentLevel};
-  ud.friends=friends;
   ud.practiceQuizHistory=practiceQuizHistory;
   // ud.notes is kept current by the notes textareas' input listeners
   return ud;
@@ -886,11 +893,7 @@ async function pushCloud(){
   lastSyncedJson=lastSeenJson=json;lastRemoteTs=ts;
   try{
     await fbDb.collection('users').doc(currentUser.uid).set({dataJson:json,deviceId:DEVICE_ID,updatedAt:ts},{merge:true});
-    const sj=JSON.stringify(stickers);
-    if(sj!==lastProfileJson){ // public profile so friends can see your stickers
-      await fbDb.collection('profiles').doc(currentUser.username).set({uid:currentUser.uid,displayName:currentUser.displayName,stickersJson:sj},{merge:true});
-      lastProfileJson=sj;
-    }
+    publishStickers(); // handles its own errors, so it never holds up the main sync
   }catch(e){
     lastSyncedJson=prevSynced;lastRemoteTs=prevTs;lastSeenJson=prevSeen;
     console.warn('Stackle sync failed',e);
@@ -936,75 +939,176 @@ function flushNow(){if(currentUser){saveIfChanged();if(CLOUD)pushCloud();}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushNow();});
 window.addEventListener('pagehide',flushNow);
 
-/* ---------- friends (public profiles) ---------- */
+/* ---------- friends ----------
+   Friendship is two-sided: one student sends a request and the other accepts it.
+     friendships/{from}~{to}          {from,to,status:'pending'|'accepted',createdAt}  ("~" can't be in a username)
+     profiles/{username}              {uid,displayName}                     any signed-in student can look one up
+     profiles/{username}/private/status {stickersJson,focusing,focusAt}     owner and accepted friends only
+   The server rules (firestore.rules) enforce this. Local mode keeps the same relations in localStorage. */
+const LOCAL_FR_KEY='stackle_friendships',USER_RE=/^[a-z0-9._-]{2,30}$/;
+let friends=[],friendIn=[],friendOut=[]; // derived from the relations below, never saved with the student's own data
+let frDocs={in:{},out:{}},frUnsubs=[],frError=false,frSig='';
+function loadLocalRelations(){try{return JSON.parse(localStorage.getItem(LOCAL_FR_KEY)||'{}');}catch(e){return{};}}
+function myRelations(){ // [id, relation] pairs that involve the current student
+  const me=currentUser.username;
+  const all=CLOUD?Object.entries({...frDocs.in,...frDocs.out}):Object.entries(loadLocalRelations());
+  return all.filter(([,r])=>r.from===me||r.to===me);
+}
+function computeFriends(){
+  const me=currentUser.username,acc=new Set(),inc=new Set(),out=new Set();
+  myRelations().forEach(([,r])=>{
+    const other=r.from===me?r.to:r.from;
+    if(r.status==='accepted')acc.add(other);else if(r.to===me)inc.add(other);else out.add(other);
+  });
+  friends=[...acc].sort();
+  friendIn=[...inc].filter(u=>!acc.has(u)).sort();
+  friendOut=[...out].filter(u=>!acc.has(u)).sort();
+  const sig=JSON.stringify([friends,friendIn,friendOut,frError]),changed=sig!==frSig;
+  frSig=sig;
+  Object.keys(profileCache).forEach(u=>{if(!acc.has(u))Object.assign(profileCache[u],{stickers:{},focusAt:0});});
+  return changed;
+}
+function friendsChanged(){if(!currentUser)return;computeFriends();renderFriendsPanel();renderFriendSections();}
+function startFriendships(){
+  stopFriendships();
+  if(CLOUD){
+    const me=currentUser.username;
+    [['from','out'],['to','in']].forEach(([field,key])=>{
+      frUnsubs.push(fbDb.collection('friendships').where(field,'==',me).onSnapshot(snap=>{
+        const m={};snap.forEach(d=>m[d.id]=d.data());
+        frDocs[key]=m;friendsChanged();
+        [...friendIn,...friendOut].forEach(u=>{if(!profileCache[u])fetchProfile(u).then(p=>{if(p)renderFriendSections();});});
+      },e=>{console.warn('Stackle friends unavailable',e);frError=true;friendsChanged();}));
+    });
+  }
+  friendsChanged();
+}
+function stopFriendships(){
+  frUnsubs.forEach(off=>off());frUnsubs=[];
+  Object.values(friendWatchers).forEach(off=>off());friendWatchers={};
+  Object.keys(profileCache).forEach(k=>delete profileCache[k]);
+  frDocs={in:{},out:{}};friends=[];friendIn=[];friendOut=[];frError=false;frSig='';
+}
+
+/* ---------- profiles ---------- */
+const profileRef=u=>fbDb.collection('profiles').doc(u);
+const statusRef=u=>profileRef(u).collection('private').doc('status');
 function friendProfile(fn){
   if(CLOUD)return profileCache[fn]||null;
   const u=loadAllUsers()[fn];
-  return u?{displayName:u.displayName,stickers:(u.data||{}).stickers||{}}:null;
+  return u?{displayName:u.displayName,stickers:friends.includes(fn)?(u.data||{}).stickers||{}:{}}:null;
 }
-function profileFromDoc(fn,d){
+function friendName(fn){return (friendProfile(fn)||{}).displayName||fn;}
+function cacheProfile(fn,patch){return profileCache[fn]=Object.assign(profileCache[fn]||{displayName:fn,stickers:{},focusAt:0},patch);}
+function statusPatch(d){
   let st={};try{st=JSON.parse(d.stickersJson||'{}');}catch(e){}
-  return{displayName:d.displayName||fn,stickers:st,focusAt:d.focusing&&d.focusAt&&d.focusAt.toMillis?d.focusAt.toMillis():0};
+  return{stickers:st,focusAt:d.focusing&&d.focusAt&&d.focusAt.toMillis?d.focusAt.toMillis():0};
+}
+// Public part only: name. Overwrites the whole document, which also strips stickers older versions put there.
+async function publishProfile(){
+  try{await profileRef(currentUser.username).set({uid:currentUser.uid,displayName:currentUser.displayName});}
+  catch(e){console.warn('Stackle profile update failed',e);}
+}
+async function publishStickers(){
+  if(!CLOUD||!currentUser)return;
+  const sj=JSON.stringify(stickers);
+  if(sj===lastProfileJson)return;
+  try{await statusRef(currentUser.username).set({stickersJson:sj},{merge:true});lastProfileJson=sj;}
+  catch(e){console.warn('Stackle sticker sharing failed',e);}
 }
 
 /* ---------- focus status ("online" dot) ----------
-   While a focus session is open, a heartbeat is written to the student's public profile. A friend counts as
+   While a focus session is open, a heartbeat is written to the student's friends-only status. A friend counts as
    focusing if the last beat is recent, so the dot also disappears if the app is simply closed. */
 const BEAT_MS=45000,BEAT_TTL=150000;
 let beatTimer=null,friendWatchers={},friendsTimer=null;
 function publishFocus(on){
   if(!currentUser)return;
   if(!CLOUD){localStorage.setItem('stackle_focus_'+currentUser.username,on?String(Date.now()):'0');return;}
-  fbDb.collection('profiles').doc(currentUser.username).set({uid:currentUser.uid,focusing:on,focusAt:on?firebase.firestore.FieldValue.serverTimestamp():null},{merge:true})
+  statusRef(currentUser.username).set({focusing:on,focusAt:on?firebase.firestore.FieldValue.serverTimestamp():null},{merge:true})
     .catch(e=>console.warn('Stackle focus status failed',e));
 }
 function startBeat(){clearInterval(beatTimer);publishFocus(true);beatTimer=setInterval(()=>publishFocus(true),BEAT_MS);}
 function stopBeat(){if(!beatTimer)return;clearInterval(beatTimer);beatTimer=null;publishFocus(false);}
 window.addEventListener('pagehide',()=>{if(beatTimer)publishFocus(false);});
 function isFocusing(fn){
+  if(!friends.includes(fn))return false;
   const at=CLOUD?(profileCache[fn]&&profileCache[fn].focusAt):Number(localStorage.getItem('stackle_focus_'+fn));
   return !!at&&Date.now()-at<BEAT_TTL;
 }
-// Live updates for each friend's profile (cloud mode); follows the current friend list.
+// Live updates for each friend's status (cloud mode); follows the current friend list.
 function syncFriendWatchers(){
   const want=CLOUD&&currentUser?friends:[];
   Object.keys(friendWatchers).forEach(fn=>{if(!want.includes(fn)){friendWatchers[fn]();delete friendWatchers[fn];}});
   want.forEach(fn=>{
     if(friendWatchers[fn])return;
-    friendWatchers[fn]=fbDb.collection('profiles').doc(fn).onSnapshot(snap=>{
-      if(snap.exists){profileCache[fn]=profileFromDoc(fn,snap.data());renderFriendsPanel();}
-    },e=>console.warn('Stackle friend status error',e));
+    friendWatchers[fn]=statusRef(fn).onSnapshot(snap=>{
+      cacheProfile(fn,statusPatch(snap.data()||{}));renderFriendsPanel();renderFriendSections();
+    },e=>{console.warn('Stackle friend status error',e);delete friendWatchers[fn];}); // retried on the next panel refresh
+    fetchProfile(fn).then(()=>{renderFriendsPanel();renderFriendSections();});
   });
+}
+
+/* ---------- ranking ----------
+   A focus block is one finished 25-minute focus round; each one earns a "common" sticker.
+   Bonus stickers (rare / ultra) count towards the sticker total only. Weeks run Monday to today. */
+function focusStats(st){
+  const now=new Date(),todayK=dateKey(now),monK=dateKey(mondayOf(now));
+  const res={day:{blocks:0,stickers:0},week:{blocks:0,stickers:0}};
+  Object.entries(st||{}).forEach(([k,arr])=>{
+    if(k<monK||k>todayK||!Array.isArray(arr))return;
+    const blocks=arr.filter(s=>s.rarity==='common').length;
+    res.week.blocks+=blocks;res.week.stickers+=arr.length;
+    if(k===todayK){res.day.blocks+=blocks;res.day.stickers+=arr.length;}
+  });
+  return res;
+}
+let rankMode=localStorage.getItem('stackle_rank_mode')==='week'?'week':'day';
+function setRankMode(m){rankMode=m;localStorage.setItem('stackle_rank_mode',m);renderFriendsPanel();}
+// You and your friends, most focus blocks first; stickers break ties; equal scores share a place.
+function focusRanking(mode){
+  const rows=friends.map(fn=>({fn,name:friendName(fn),on:isFocusing(fn),...focusStats((friendProfile(fn)||{}).stickers)[mode]}));
+  rows.push({fn:currentUser.username,name:'You',me:true,on:false,...focusStats(stickers)[mode]});
+  rows.sort((a,b)=>(b.blocks-a.blocks)||(b.stickers-a.stickers)||a.name.localeCompare(b.name));
+  rows.forEach((r,i)=>{const p=rows[i-1];r.rank=p&&p.blocks===r.blocks&&p.stickers===r.stickers?p.rank:i+1;});
+  return rows;
+}
+function rankRow(r){
+  const place=r.blocks||r.stickers?(['🥇','🥈','🥉'][r.rank-1]||r.rank+'.'):'–';
+  return `<button type="button" class="fp-row${r.me?' me':''}" data-friends title="${tutEsc(r.name)}: ${r.blocks} focus block${r.blocks!==1?'s':''}, ${r.stickers} sticker${r.stickers!==1?'s':''}">
+    <span class="fp-rank">${place}</span><span class="fp-name">${tutEsc(r.name)}</span>${r.on?'<span class="focus-dot" title="Online: in a focus session" aria-label="online, in a focus session"></span>':''}
+    <span class="fp-score"><b>${r.blocks}</b> 🍅 · ${r.stickers} ⭐</span></button>`;
+}
+function rankHtml(limit){
+  const rows=focusRanking(rankMode);
+  let shown=rows.slice(0,limit);
+  if(!shown.some(r=>r.me))shown=[...rows.slice(0,limit-1),rows.find(r=>r.me)]; // always show your own place
+  const hidden=rows.length-shown.length;
+  return `<div class="fp-modes">${[['day','Today'],['week','This week']].map(([m,l])=>`<button type="button" data-rank="${m}" class="${rankMode===m?'active':''}" aria-pressed="${rankMode===m}">${l}</button>`).join('')}</div>
+    ${shown.map(rankRow).join('')}${hidden>0?`<button type="button" class="fp-row fp-note" data-friends>+${hidden} more</button>`:''}`;
 }
 function renderFriendsPanel(){
   if(!currentUser)return;
+  if(!CLOUD&&computeFriends())renderFriendSections(); // picks up changes made in another tab
   syncFriendWatchers();
-  const list=friends.map(fn=>({fn,name:(friendProfile(fn)||{}).displayName||fn,on:isFocusing(fn)}))
-    .sort((a,b)=>(b.on-a.on)||a.name.localeCompare(b.name));
-  const row=f=>`<button type="button" class="fp-row" data-friends><span class="fp-name">${tutEsc(f.name)}</span>${f.on?'<span class="focus-dot" title="Online: in a focus session" aria-label="online, in a focus session"></span><span class="fp-state">Focusing</span>':''}</button>`;
+  const asks=friendIn.length?`<button type="button" class="fp-row fp-ask" data-friends>👋 ${friendIn.length} friend request${friendIn.length!==1?'s':''}</button>`:'';
+  const note=t=>`<button type="button" class="fp-row fp-note" data-friends>${t}</button>`;
   const desk=document.getElementById('dsbFriendsList'),float=document.getElementById('friendsFloat');
-  if(desk)desk.innerHTML=list.length?list.map(row).join(''):'<button type="button" class="fp-row" data-friends style="color:var(--ink-faint);font-weight:500;font-size:12px;">No friends yet. Add them under 🏅 Me.</button>';
-  if(float){ // phones: a small card, only once there are friends, so the calendar stays clear
-    float.style.display=list.length?'':'none';
-    float.innerHTML=list.slice(0,3).map(row).join('')+(list.length>3?`<button type="button" class="fp-row" data-friends style="color:var(--ink-faint);">+${list.length-3} more</button>`:'');
+  if(desk)desk.innerHTML=asks+(frError?note('Friends are unavailable right now.'):friends.length?rankHtml(8):note('Add friends under 🏅 Me to compare focus blocks.'));
+  if(float){ // phones: a small card, only once there is something to show, so the calendar stays clear
+    float.style.display=friends.length||friendIn.length?'':'none';
+    float.innerHTML=asks+(friends.length?rankHtml(3):'');
   }
   document.querySelectorAll('[data-friends]').forEach(b=>b.onclick=()=>{if(isDesktop())switchDesktopTab('me');else switchTab('me');});
+  document.querySelectorAll('[data-rank]').forEach(b=>b.onclick=()=>setRankMode(b.dataset.rank));
 }
 
-async function fetchProfile(fn){
+async function lookupUser(fn){ // null if there is no such student; throws if the lookup itself fails
   if(!CLOUD)return friendProfile(fn);
-  try{
-    const s=await fbDb.collection('profiles').doc(fn).get();
-    if(!s.exists)return null;
-    return profileCache[fn]=profileFromDoc(fn,s.data());
-  }catch(e){return null;}
+  const s=await profileRef(fn).get();
+  return s.exists?cacheProfile(fn,{displayName:s.data().displayName||fn}):null;
 }
-async function refreshFriendProfiles(){
-  if(!CLOUD||!friends.length)return;
-  await Promise.all(friends.map(fetchProfile));
-  if(currentUser&&currentTab==='me')renderSheet();
-  else if(currentUser&&isDesktop()&&document.querySelector('.dtb-tab.active')?.dataset.dtab==='me')renderProfileSheet(document.getElementById('desktopContentBody'));
-}
+async function fetchProfile(fn){try{return await lookupUser(fn);}catch(e){return null;}}
 
 function hydrateState(){
   variableTasks=ud.variableTasks||[];
@@ -1016,7 +1120,6 @@ function hydrateState(){
   weeklyChecklist=ud.weeklyChecklist||[];
   dailyChecklist=ud.dailyChecklist||[];
   dayReminders=ud.dayReminders||{};
-  friends=ud.friends||[];
   practiceQuizHistory=ud.practiceQuizHistory||{};
   const s=ud.settings||{};
   schoolDayCapHours=s.schoolDayCapHours||2;
@@ -1030,7 +1133,7 @@ function hydrateState(){
 let variableTasks=[],fixedSchedules=[],assignments=[];
 let completedSlots=new Set();
 let stickers={}; // dateKey -> [{emoji,rarity}]
-let weeklyChecklist=[],dailyChecklist=[],dayReminders={},friends=[];
+let weeklyChecklist=[],dailyChecklist=[],dayReminders={};
 let practiceQuizHistory={}; // "{subjectKey}-{itemId}" -> [{id,date,score,confidence,questions,userAnswers,notes}, ...]
 let schoolDayCapHours=2,nonSchoolDayCapHours=4;
 let studentLevel=''; // '' | 'sec1' | 'sec2' | 'sec3' | 'sec4-5' — filters which syllabus subjects are shown
@@ -1555,6 +1658,7 @@ function awardSticker(rarity,reason){
   showStickerPop(emoji,rarity,reason);
   updateStats();
   saveCurrentData();
+  renderFriendsPanel();
   return emoji;
 }
 function showStickerPop(emoji,rarity,reason){
@@ -2904,7 +3008,7 @@ function renderProfileSheet(body){
   while(true){const ds=dateKey(d);const h=[...completedSlots].some(k=>k.startsWith(ds+'|'));if(h){streak++;d=addDays(d,-1);}else break;}
   let html=`<div class="profile-header">
     <div class="avatar">${currentUser.displayName[0].toUpperCase()}</div>
-    <div class="profile-info"><h2>${currentUser.displayName}</h2><p>@${currentUser.username}</p></div>
+    <div class="profile-info"><h2>${tutEsc(currentUser.displayName)}</h2><p>@${tutEsc(currentUser.username)}</p></div>
   </div>
   <div class="stat-grid">
     <div class="stat-box"><span class="sv">${total}</span><span class="sl">Total stickers</span></div>
@@ -2917,33 +3021,20 @@ function renderProfileSheet(body){
     <button id="sjAll">All time</button>
   </div>
   <div id="stickerJournalContent"></div>`;
-  html+=`<div class="section-title" style="margin-top:20px;">Friends</div>`;
-  if(!friends.length){html+=`<div style="font-size:13.5px;color:var(--ink-faint);padding:8px 0 12px;">No friends added yet. Add a friend by username below.</div>`;}
-  else{
-    friends.forEach(fn=>{
-      const fu=friendProfile(fn);
-      const fS=(fu&&fu.stickers)||{};const ftot=Object.values(fS).reduce((s,a)=>s+a.length,0);
-      const today=dateKey(new Date());const ftd=(fS[today]||[]).length;
-      const prev=(fS[today]||[]).slice(0,4).map(x=>x.emoji).join('');
-      html+=`<div class="friend-card">
-        <div class="friend-avatar">${tutEsc((fu?fu.displayName||fn:fn)[0].toUpperCase())}</div>
-        <div class="friend-info"><div class="friend-name">${tutEsc(fu?fu.displayName||fn:fn)} ${isFocusing(fn)?'<span class="focus-dot" title="Online: in a focus session"></span>':''}</div>
-        <div class="friend-meta">@${fn} · ${ftd} stickers today · ${ftot} total</div></div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
-          <div class="friend-sticker-preview">${[...prev].map(e=>`<span>${tutEsc(e)}</span>`).join('')}</div>
-          <button class="friend-view-btn" data-view="${fn}">View 📖</button></div></div>`;
-    });
-  }
-  html+=`<div class="add-friend-row"><input id="addFriendInp" placeholder="Enter username" autocapitalize="none"><button id="addFriendBtn">Add</button></div>`;
+  html+=`<div class="section-title" style="margin-top:20px;">Friends</div>
+    <div class="js-friends"></div>
+    <div class="add-friend-row"><input id="addFriendInp" placeholder="Friend's username" autocapitalize="none"><button id="addFriendBtn">Send request</button></div>`;
   html+=`<button class="logout-btn" id="logoutBtn">Log out</button>`;
   body.innerHTML=html;
   renderStickerJournal('today');
   body.querySelector('#sjToday')?.addEventListener('click',()=>{setJournalNav('today');renderStickerJournal('today');});
   body.querySelector('#sjWeek')?.addEventListener('click',()=>{setJournalNav('week');renderStickerJournal('week');});
   body.querySelector('#sjAll')?.addEventListener('click',()=>{setJournalNav('all');renderStickerJournal('all');});
-  body.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openFriendModal(b.dataset.view));
-  const afb=body.querySelector('#addFriendBtn');if(afb)afb.onclick=()=>addFriend(body.querySelector('#addFriendInp').value);
-  const afi=body.querySelector('#addFriendInp');if(afi)afi.addEventListener('keydown',e=>{if(e.key==='Enter')addFriend(afi.value);});
+  renderFriendSections();
+  const afi=body.querySelector('#addFriendInp'),afb=body.querySelector('#addFriendBtn');
+  const send=()=>addFriend(afi.value).then(done=>{if(done)afi.value='';});
+  if(afb)afb.onclick=send;
+  if(afi)afi.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
   body.querySelector('#logoutBtn')?.addEventListener('click',()=>{saveCurrentData();logoutUser();});
 }
 function setJournalNav(mode){
@@ -2967,36 +3058,109 @@ function renderStickerJournal(mode){
   });
   el.innerHTML=html;
 }
-function addFriend(username){
-  const u=username.trim().toLowerCase();
-  if(!u)return;
-  if(u===currentUser.username){showToast("That's you!");return;}
-  fetchProfile(u).then(fp=>{
-    if(!fp){showToast('No user found with username "'+u+'".');return;}
-    if(friends.includes(u)){showToast((fp.displayName||u)+' is already your friend!');return;}
-    friends.push(u);saveCurrentData();renderSheet();renderFriendsPanel();
-    if(isDesktop()&&document.querySelector('.dtb-tab.active')?.dataset.dtab==='me')renderProfileSheet(document.getElementById('desktopContentBody'));
-    showToast('Added '+(fp.displayName||u)+' as a friend! 🎉');
+// Friend list and requests on the Me tab. Only this part re-renders, so a half-typed username survives updates.
+function renderFriendSections(){
+  if(!currentUser)return;
+  document.querySelectorAll('.js-friends').forEach(el=>{
+    const card=(fn,meta,buttons,extra='')=>`<div class="friend-card">
+      <div class="friend-avatar">${tutEsc((friendName(fn)[0]||'?').toUpperCase())}</div>
+      <div class="friend-info"><div class="friend-name">${tutEsc(friendName(fn))} ${extra}</div><div class="friend-meta">${meta}</div></div>
+      <div class="friend-actions">${buttons}</div></div>`;
+    const btn=(act,fn,label,cls='')=>`<button type="button" class="friend-view-btn ${cls}" data-act="${act}" data-user="${tutEsc(fn)}">${label}</button>`;
+    let html='';
+    if(frError)html+=`<div class="friend-empty">Friends are unavailable right now. Check your connection and reload.</div>`;
+    if(friendIn.length)html+=`<div class="friend-sub">Requests for you</div>`+friendIn.map(fn=>
+      card(fn,'@'+tutEsc(fn)+' wants to be your friend',btn('accept',fn,'Accept','primary')+btn('remove',fn,'Decline'))).join('');
+    if(friends.length){
+      if(friendIn.length)html+=`<div class="friend-sub">Your friends</div>`;
+      html+=friends.map(fn=>{
+        const st=focusStats((friendProfile(fn)||{}).stickers);
+        return card(fn,`@${tutEsc(fn)} · focus blocks: ${st.day.blocks} today, ${st.week.blocks} this week<br>${st.day.stickers} ⭐ today`,
+          btn('view',fn,'View 📖'),isFocusing(fn)?'<span class="focus-dot" title="Online: in a focus session"></span>':'');
+      }).join('');
+    }
+    if(friendOut.length)html+=`<div class="friend-sub">Waiting for a reply</div>`+friendOut.map(fn=>
+      card(fn,'@'+tutEsc(fn)+' · request sent',btn('remove',fn,'Cancel'))).join('');
+    if(!html)html=`<div class="friend-empty">No friends added yet. Send a request by username below. Once they accept, you can see each other's focus blocks and stickers.</div>`;
+    el.innerHTML=html;
+    el.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
+      const u=b.dataset.user;
+      if(b.dataset.act==='view'){openFriendModal(u);return;}
+      b.disabled=true;
+      (b.dataset.act==='accept'?acceptFriend(u):removeFriend(u)).then(ok=>{if(!ok)b.disabled=false;});
+    });
   });
 }
+function friendErr(e){
+  if(e&&e.code==='permission-denied')return "The server didn't allow that. Refresh and try again.";
+  return cloudErr(e);
+}
+// Each action resolves true when it went through.
+async function addFriend(username){
+  const u=username.trim().toLowerCase().replace(/^@/,'');
+  if(!u)return false;
+  if(u===currentUser.username){showToast("That's you!");return false;}
+  if(friends.includes(u)){showToast(friendName(u)+' is already your friend!');return false;}
+  if(friendOut.includes(u)){showToast('You already sent '+friendName(u)+' a request.');return false;}
+  if(friendIn.includes(u))return acceptFriend(u); // they asked first
+  const none='No user found with username "'+u+'".';
+  if(CLOUD&&!USER_RE.test(u)){showToast(none);return false;}
+  try{
+    if(!await lookupUser(u)){showToast(none);return false;}
+    const me=currentUser.username,id=me+'~'+u;
+    if(CLOUD)await fbDb.collection('friendships').doc(id).set({from:me,to:u,status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    else{const all=loadLocalRelations();all[id]={from:me,to:u,status:'pending'};localStorage.setItem(LOCAL_FR_KEY,JSON.stringify(all));friendsChanged();}
+  }catch(e){showToast(friendErr(e));return false;}
+  showToast('Friend request sent to '+friendName(u)+' 📨');
+  return true;
+}
+async function acceptFriend(u){
+  const id=u+'~'+currentUser.username;
+  try{
+    if(CLOUD)await fbDb.collection('friendships').doc(id).update({status:'accepted'});
+    else{const all=loadLocalRelations();if(!all[id])return false;all[id].status='accepted';localStorage.setItem(LOCAL_FR_KEY,JSON.stringify(all));friendsChanged();}
+  }catch(e){showToast(friendErr(e));return false;}
+  showToast('You and '+friendName(u)+' are now friends! 🎉');
+  return true;
+}
+// Declines, cancels or unfriends: removes every request between the two students.
+async function removeFriend(u){
+  const ids=myRelations().filter(([,r])=>r.from===u||r.to===u).map(([id])=>id);
+  try{
+    if(CLOUD)await Promise.all(ids.map(id=>fbDb.collection('friendships').doc(id).delete()));
+    else{const all=loadLocalRelations();ids.forEach(id=>delete all[id]);localStorage.setItem(LOCAL_FR_KEY,JSON.stringify(all));friendsChanged();}
+  }catch(e){showToast(friendErr(e));return false;}
+  return true;
+}
 async function openFriendModal(username){
-  if(CLOUD)await fetchProfile(username);
+  if(CLOUD){ // freshest copy; the live watcher already keeps it close
+    try{const d=await statusRef(username).get();cacheProfile(username,statusPatch(d.data()||{}));}catch(e){}
+  }
+  if(!friends.includes(username))return;
   const fu=friendProfile(username);
   const fS=(fu&&fu.stickers)||{};const todayK=dateKey(new Date());
   let html=`<div class="modal-handle"></div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
       <div class="friend-avatar" style="width:44px;height:44px;font-size:20px;">${tutEsc((fu?fu.displayName||username:username)[0].toUpperCase())}</div>
-      <div><div style="font-size:18px;font-weight:700;">${tutEsc(fu?fu.displayName||username:username)}</div><div style="color:var(--ink-soft);font-size:12.5px;">@${username}</div></div>
+      <div><div style="font-size:18px;font-weight:700;">${tutEsc(fu?fu.displayName||username:username)}</div><div style="color:var(--ink-soft);font-size:12.5px;">@${tutEsc(username)}</div></div>
     </div>`;
   const todayArr=fS[todayK]||[];
   const wS=dateKey(mondayOf(new Date()));
   const weekArr=Object.entries(fS).filter(([k])=>k>=wS).flatMap(([,v])=>v);
   const total=Object.values(fS).reduce((s,a)=>s+a.length,0);
-  html+=`<div class="stat-grid"><div class="stat-box"><span class="sv">${todayArr.length}</span><span class="sl">Today</span></div><div class="stat-box"><span class="sv">${weekArr.length}</span><span class="sl">This week</span></div><div class="stat-box"><span class="sv">${total}</span><span class="sl">All time</span></div></div>`;
+  const fstat=focusStats(fS);
+  html+=`<div style="font-size:13px;font-weight:600;margin-bottom:10px;">🍅 Focus blocks: ${fstat.day.blocks} today · ${fstat.week.blocks} this week</div>`;
+  html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;">Stickers</div><div class="stat-grid"><div class="stat-box"><span class="sv">${todayArr.length}</span><span class="sl">Today</span></div><div class="stat-box"><span class="sv">${weekArr.length}</span><span class="sl">This week</span></div><div class="stat-box"><span class="sv">${total}</span><span class="sl">All time</span></div></div>`;
   if(todayArr.length){html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin:12px 0 8px;">Today's stickers</div><div class="sticker-grid">`;todayArr.forEach(s=>{html+=`<div class="sticker-item ${s.rarity==='ultra'?'ultra':s.rarity==='rare'?'rare':''}">${tutEsc(s.emoji)}</div>`;});html+='</div>';}
   else html+=`<div class="empty-stickers">No stickers today yet.</div>`;
-  html+=`<div class="modal-actions"><button class="btn btn-ghost" id="mClose">Close</button></div>`;
+  html+=`<div class="modal-actions"><button class="btn btn-ghost" id="mClose">Close</button><button class="btn btn-ghost" id="mUnfriend" style="color:var(--coral);">Remove friend</button></div>`;
   openModal(html);
+  const rm=document.getElementById('mUnfriend');let armed=false;
+  rm.onclick=async()=>{ // two taps, so a friend isn't removed by accident
+    if(!armed){armed=true;rm.textContent='Tap again to remove';return;}
+    rm.disabled=true;
+    if(await removeFriend(username)){closeModal();showToast('Friend removed.');}else rm.disabled=false;
+  };
 }
 
 /* =============================================
@@ -5060,7 +5224,7 @@ function renderTutorial(){
    INIT
    ============================================= */
 function initApp(){
-  clearInterval(friendsTimer);friendsTimer=setInterval(renderFriendsPanel,10000);setTimeout(renderFriendsPanel,0);
+  clearInterval(friendsTimer);friendsTimer=setInterval(renderFriendsPanel,10000);setTimeout(startFriendships,0);
   if(!STUDY_AI_ENABLED)document.querySelectorAll('[data-tab="quiz"],[data-dtab="quiz"]').forEach(b=>b.style.display='none');
   weekStart=mondayOf(new Date());viewStart=14;viewEnd=46;dayCount=7;currentTab='cal';
   if(!assignments.length)runScheduler();else renderWeek(); // keep saved blocks (manual moves, follow-ups, quiz links) instead of rebuilding on every login

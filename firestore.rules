@@ -1,0 +1,58 @@
+// Stackle Firestore security rules.
+// Publish them in the Firebase console: Firestore Database -> Rules -> paste -> Publish.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email.matches('.*@stackle[.]app');
+    }
+    // The signed-in student's username (accounts are username@stackle.app).
+    function me() {
+      return request.auth.token.email.split('@')[0];
+    }
+    function accepted(id) {
+      return exists(/databases/$(db)/documents/friendships/$(id))
+        && get(/databases/$(db)/documents/friendships/$(id)).data.status == 'accepted';
+    }
+
+    // A student's own planner data: only that student.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Public part of a profile: just the name, looked up one username at a time (no listing).
+    match /profiles/{name} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && name == me()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'displayName']);
+
+      // Stickers and focus status: the student and accepted friends only.
+      match /private/{docId} {
+        allow read: if signedIn()
+          && (name == me() || accepted(me() + '~' + name) || accepted(name + '~' + me()));
+        allow write: if signedIn() && name == me();
+      }
+    }
+
+    // Friend requests, stored as friendships/{from}~{to}.
+    match /friendships/{id} {
+      allow read: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+      // Only send as yourself, always as pending, to a student who exists.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'status', 'createdAt'])
+        && request.resource.data.from == me()
+        && request.resource.data.to != me()
+        && id == request.resource.data.from + '~' + request.resource.data.to
+        && request.resource.data.status == 'pending'
+        && exists(/databases/$(db)/documents/profiles/$(request.resource.data.to));
+      // Only the person who received it can accept it.
+      allow update: if signedIn() && resource.data.to == me()
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      // Either side can decline, cancel or unfriend.
+      allow delete: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+    }
+  }
+}
