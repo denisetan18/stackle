@@ -8,6 +8,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>try{if(localStorage.getItem('stackle_theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 <style>
 :root{
   --bg:#F4F6FA;--card:#fff;--ink:#1F2A44;--ink-soft:#5B6478;--ink-faint:#9AA3B5;
@@ -17,6 +18,27 @@
   --r:14px;--r-sm:9px;--sh:0 2px 12px rgba(31,42,68,0.07);
   --nav-h:64px;--top-h:54px;--safe-b:env(safe-area-inset-bottom,0px);
   --sheet-r:20px;
+  --ink-bg:#1F2A44;--glass:rgba(255,255,255,0.9);--today-bg:#FFFBF6;--hover-bg:#FAFBFD;--blue-soft:#D6E6FF;
+  --mint-text:#1F7A57;--coral-text:#9C3527;--sun-text:#7A5A00;--lav-text:#473A6B;--grey-text:#454D5C;--blue-text:#1F4A91;
+  color-scheme:light;
+}
+/* Dark mode: same variable names, darker values. Toggled by the ☀️/🌙 switch in the top bar. */
+:root[data-theme="dark"]{
+  --bg:#12161F;--card:#1C2230;--ink:#E9ECF5;--ink-soft:#B4BCCF;--ink-faint:#848DA3;
+  --coral-soft:#48282A;--mint-soft:#163A2F;--sun-soft:#3F351B;--lav-soft:#312B4C;
+  --grey-soft:#333A4B;--line:#2D3446;--line-strong:#465069;--sh:0 2px 12px rgba(0,0,0,0.35);
+  --ink-bg:#6554A8;--glass:rgba(28,34,48,0.92);--today-bg:#222739;--hover-bg:#232A3A;--blue-soft:#22395F;
+  --mint-text:#7FE0BA;--coral-text:#FFB0A5;--sun-text:#FFD983;--lav-text:#CFC2F5;--grey-text:#D3D8E4;--blue-text:#B7D2FF;
+  color-scheme:dark;
+}
+.theme-toggle{display:flex;gap:2px;flex-shrink:0;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--bg);}
+.theme-toggle span{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;opacity:.45;}
+.theme-toggle .t-sun,:root[data-theme="dark"] .theme-toggle .t-moon{background:var(--card);box-shadow:var(--sh);opacity:1;}
+:root[data-theme="dark"] .theme-toggle .t-sun{background:transparent;box-shadow:none;opacity:.45;}
+:root[data-theme="dark"] .theme-toggle .t-moon{background:var(--line-strong);}
+/* Narrow phones: show only the icon of the current mode (☀️ light, 🌙 dark) so the week dates have room. */
+@media(max-width:480px){
+  :root:not([data-theme="dark"]) .theme-toggle .t-moon,:root[data-theme="dark"] .theme-toggle .t-sun{display:none;}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);
@@ -28,7 +50,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 /* ===== LOGIN ===== */
 #loginScreen{position:fixed;inset:0;z-index:200;background:linear-gradient(160deg,#1F2A44 0%,#3A2F6F 100%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
-.login-card{background:#fff;border-radius:24px;padding:32px 28px;width:100%;max-width:380px;
+.login-card{background:var(--card);border-radius:24px;padding:32px 28px;width:100%;max-width:380px;
   box-shadow:0 20px 60px rgba(0,0,0,0.3);}
 .login-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px;justify-content:center;}
 .login-brand .mark{width:44px;height:44px;border-radius:12px;
@@ -37,14 +59,14 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 .login-tabs{display:flex;background:var(--bg);border-radius:10px;padding:3px;margin-bottom:22px;}
 .login-tab{flex:1;border:none;background:transparent;padding:8px;border-radius:8px;font-size:13.5px;
   font-weight:600;color:var(--ink-soft);}
-.login-tab.active{background:#fff;color:var(--ink);box-shadow:var(--sh);}
+.login-tab.active{background:var(--card);color:var(--ink);box-shadow:var(--sh);}
 .login-field{margin-bottom:14px;}
 .login-field label{display:block;font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:5px;}
 .login-field input{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:14px;
-  background:#fff;transition:.15s;}
+  background:var(--card);transition:.15s;}
 .login-field input:focus{outline:none;border-color:var(--lav);}
 .login-btn{width:100%;border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:700;
-  background:linear-gradient(135deg,var(--ink),#3A2F6F);color:#fff;margin-top:6px;letter-spacing:0.01em;}
+  background:linear-gradient(135deg,var(--ink-bg),#3A2F6F);color:#fff;margin-top:6px;letter-spacing:0.01em;}
 .login-err{font-size:12.5px;color:var(--coral);margin-top:8px;text-align:center;min-height:18px;}
 
 /* ===== APP SHELL ===== */
@@ -53,7 +75,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 /* top bar */
 #topBar{flex-shrink:0;height:var(--top-h);background:var(--card);border-bottom:1px solid var(--line);
   display:flex;align-items:center;padding:0 14px;gap:10px;z-index:20;}
-.top-nav-btn{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:#fff;
+.top-nav-btn{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--card);
   font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 #weekLabel{flex:1;text-align:center;font-size:14px;font-weight:700;}
 #weekLabel small{color:var(--ink-soft);font-weight:500;}
@@ -62,13 +84,13 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 
 /* calendar area */
 #calArea{flex:1;overflow:hidden;position:relative;}
-.cal-day-toggle{display:flex;gap:4px;background:rgba(255,255,255,0.9);border-radius:999px;padding:3px;
+.cal-day-toggle{display:flex;gap:4px;background:var(--glass);border-radius:999px;padding:3px;
   position:absolute;top:10px;right:10px;z-index:10;box-shadow:var(--sh);}
 .cal-day-toggle button{border:none;background:transparent;padding:5px 11px;border-radius:999px;
   font-size:12px;font-weight:700;color:var(--ink-soft);}
-.cal-day-toggle button.active{background:var(--ink);color:#fff;}
+.cal-day-toggle button.active{background:var(--ink-bg);color:#fff;}
 .hide-sleep-btn{position:absolute;top:10px;left:10px;z-index:10;border:1px solid var(--line);
-  background:rgba(255,255,255,0.9);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;
+  background:var(--glass);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;
   box-shadow:var(--sh);}
 
 /* week grid */
@@ -88,14 +110,14 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 .time-col .tick{position:absolute;left:0;right:3px;text-align:right;font-size:9px;
   color:var(--ink-faint);transform:translateY(-6px);font-weight:500;font-variant-numeric:tabular-nums;}
 .day-col{position:relative;border-left:1px solid var(--line);}
-.day-col.is-today{background:#FFFBF6;}
+.day-col.is-today{background:var(--today-bg);}
 .day-col.dropok{outline:2px dashed var(--mint);outline-offset:-2px;}
 .block{position:absolute;left:2px;right:2px;border-radius:6px;padding:3px 5px;overflow:hidden;
   font-size:10.5px;border:1px solid rgba(0,0,0,0.06);cursor:pointer;}
 .block .bname{font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;}
 .block .bphase,.block .btime{font-size:9px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85;font-weight:600;}
-.block.fixed{background:var(--grey-soft,#E7E9EE);color:#454D5C;cursor:grab;}
-.block.fixed.blue{background:#D6E6FF;color:#1F4A91;border-color:rgba(46,100,200,.25);}
+.block.fixed{background:var(--grey-soft,#E7E9EE);color:var(--grey-text);cursor:grab;}
+.block.fixed.blue{background:var(--blue-soft);color:var(--blue-text);border-color:rgba(46,100,200,.25);}
 .block.task{cursor:grab;}
 .block.done{opacity:.55;}
 .block.overdue{border-style:dashed;}
@@ -110,7 +132,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
   transition:background .3s;z-index:29;}
 #sheetOverlay.active{background:rgba(31,42,68,0.35);pointer-events:all;}
 #bottomSheet{position:fixed;left:0;right:0;bottom:var(--nav-h);border-radius:var(--sheet-r) var(--sheet-r) 0 0;
-  background:#fff;box-shadow:0 -4px 24px rgba(31,42,68,0.12);transition:transform .35s cubic-bezier(.4,0,.2,1);
+  background:var(--card);box-shadow:0 -4px 24px rgba(31,42,68,0.12);transition:transform .35s cubic-bezier(.4,0,.2,1);
   transform:translateY(100%);z-index:30;display:flex;flex-direction:column;
   height:calc(100dvh - var(--top-h) - var(--nav-h) - 10px);}
 #bottomSheet.open{transform:translateY(0);}
@@ -122,7 +144,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 .sheet-body{flex:1;overflow-y:auto;padding:0 16px 24px;}
 
 /* ===== BOTTOM NAV ===== */
-#bottomNav{flex-shrink:0;height:var(--nav-h);background:#fff;border-top:1px solid var(--line);
+#bottomNav{flex-shrink:0;height:var(--nav-h);background:var(--card);border-top:1px solid var(--line);
   display:flex;align-items:flex-start;padding-top:6px;padding-bottom:var(--safe-b);z-index:40;}
 .nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:transparent;
   padding:6px 4px;color:var(--ink-faint);transition:.12s;}
@@ -144,8 +166,8 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 .task-card .tc-meta{font-size:11.5px;color:var(--ink-soft);margin-top:2px;}
 .task-card .tc-action{display:flex;gap:8px;margin-top:8px;}
 .tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;}
-.tag-exam{background:var(--coral-soft);color:#B8402F;}
-.tag-task{background:var(--lav-soft);color:#473A6B;}
+.tag-exam{background:var(--coral-soft);color:var(--coral-text);}
+.tag-task{background:var(--lav-soft);color:var(--lav-text);}
 .add-btn{width:100%;border:2px dashed var(--line-strong);border-radius:var(--r);padding:13px;
   background:transparent;color:var(--ink-soft);font-size:13.5px;font-weight:600;margin-top:6px;}
 
@@ -156,7 +178,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 .fs-body{flex:1;}
 .fs-name{font-size:14px;font-weight:700;}
 .fs-meta{font-size:11.5px;color:var(--ink-soft);}
-.fs-edit{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;
+.fs-edit{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 10px;
   font-size:12px;font-weight:600;color:var(--ink-soft);}
 
 /* checklist */
@@ -169,7 +191,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 .add-check-row{display:flex;gap:8px;margin-top:10px;}
 .add-check-row input{flex:1;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13.5px;}
 .add-check-row input:focus{outline:none;border-color:var(--lav);}
-.add-check-row button{border:none;background:var(--ink);color:#fff;border-radius:9px;padding:9px 14px;font-size:14px;font-weight:700;}
+.add-check-row button{border:none;background:var(--ink-bg);color:#fff;border-radius:9px;padding:9px 14px;font-size:14px;font-weight:700;}
 textarea.notes-ta{width:100%;min-height:100px;border:1px solid var(--line);border-radius:10px;
   padding:10px;font-size:13.5px;resize:vertical;background:var(--sun-soft);}
 textarea.notes-ta:focus{outline:2px solid var(--sun);}
@@ -185,9 +207,9 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .stat-box .sv{font-size:22px;font-weight:800;display:block;}
 .stat-box .sl{font-size:10.5px;color:var(--ink-soft);font-weight:600;margin-top:2px;}
 .sticker-journal-nav{display:flex;gap:6px;margin-bottom:14px;}
-.sticker-journal-nav button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;
+.sticker-journal-nav button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;
   font-size:12.5px;font-weight:600;color:var(--ink-soft);}
-.sticker-journal-nav button.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+.sticker-journal-nav button.active{background:var(--ink-bg);color:#fff;border-color:var(--ink);}
 .sticker-day-group{margin-bottom:14px;}
 .sticker-day-label{font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;}
 .sticker-grid{display:flex;flex-wrap:wrap;gap:6px;}
@@ -207,24 +229,24 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .friend-meta{font-size:11.5px;color:var(--ink-soft);}
 .friend-sticker-preview{display:flex;gap:3px;}
 .friend-sticker-preview span{font-size:16px;}
-.friend-view-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;}
+.friend-view-btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;}
 .add-friend-row{display:flex;gap:8px;margin-top:10px;}
 .add-friend-row input{flex:1;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13.5px;}
 .add-friend-row input:focus{outline:none;border-color:var(--lav);}
 .add-friend-row button{border:none;background:var(--mint);color:#fff;border-radius:9px;padding:9px 14px;font-size:13px;font-weight:700;}
-.logout-btn{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px;
+.logout-btn{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px;
   font-size:14px;font-weight:600;color:var(--ink-soft);margin-top:16px;}
 
 /* ===== MODALS ===== */
 .modal-overlay{position:fixed;inset:0;background:rgba(31,42,68,0.5);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;}
 .modal-overlay.show{display:flex;}
-.modal-box{background:#fff;border-radius:20px;width:100%;max-width:420px;
+.modal-box{background:var(--card);border-radius:20px;width:100%;max-width:420px;
   padding:24px 22px;max-height:88dvh;overflow-y:auto;box-shadow:0 20px 60px rgba(31,42,68,0.25);}
 .modal-box h3{margin:0 0 4px;font-size:19px;font-family:'Fraunces',serif;font-weight:600;}
 .modal-box .sub{color:var(--ink-soft);font-size:12.5px;margin-bottom:12px;}
 .modal-actions{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
 .btn{border:none;border-radius:11px;padding:13px 18px;font-size:14px;font-weight:700;display:block;width:100%;text-align:center;}
-.btn-primary{background:var(--ink);color:#fff;}
+.btn-primary{background:var(--ink-bg);color:#fff;}
 .btn-accent{background:var(--coral);color:#fff;}
 .btn-mint{background:var(--mint);color:#fff;}
 .btn-ghost{background:var(--bg);color:var(--ink);}
@@ -232,7 +254,7 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .field{margin-bottom:13px;}
 .field label{display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;}
 .field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:9px;
-  padding:10px 12px;font-size:14px;background:#fff;}
+  padding:10px 12px;font-size:14px;background:var(--card);}
 .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--lav);}
 .timer-ring{font-size:36px;font-weight:800;text-align:center;padding:8px 0 12px;font-variant-numeric:tabular-nums;}
 .star-rate{display:flex;justify-content:center;gap:8px;padding:10px 0;}
@@ -243,7 +265,7 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .quiz-q-text{font-size:14px;font-weight:600;line-height:1.45;margin-bottom:10px;}
 .quiz-opts{display:flex;flex-direction:column;gap:6px;}
 .quiz-opt{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line);
-  background:#fff;cursor:pointer;font-size:13.5px;transition:border-color .1s,background .1s;user-select:none;}
+  background:var(--card);cursor:pointer;font-size:13.5px;transition:border-color .1s,background .1s;user-select:none;}
 .quiz-opt:hover:not(.correct):not(.wrong){border-color:var(--lav);background:var(--lav-soft);}
 .quiz-opt.selected{border-color:var(--lav);background:var(--lav-soft);font-weight:600;}
 .quiz-opt.correct{border-color:var(--mint)!important;background:var(--mint-soft)!important;}
@@ -291,12 +313,10 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .fo-exit-btn{border:none;background:rgba(255,255,255,0.08);border-radius:10px;padding:11px 24px;
   font-size:13.5px;font-weight:600;color:rgba(255,255,255,0.5);cursor:pointer;margin-top:4px;}
 .fo-exit-btn:hover{background:rgba(255,255,255,0.14);color:rgba(255,255,255,0.8);}
-.fo-ff-btn{border:none;background:transparent;color:rgba(255,255,255,0.3);font-size:12px;cursor:pointer;
-  margin-top:12px;text-decoration:underline;padding:4px;}
 
 /* sticker celebration */
 #stickerPop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);
-  background:#fff;border-radius:24px;padding:28px 32px;text-align:center;z-index:260;
+  background:var(--card);border-radius:24px;padding:28px 32px;text-align:center;z-index:260;
   box-shadow:0 20px 60px rgba(0,0,0,0.25);transition:transform .3s cubic-bezier(.34,1.56,.64,1);}
 #stickerPop.show{transform:translate(-50%,-50%) scale(1);}
 #stickerPop .sp-emoji{font-size:64px;display:block;margin-bottom:8px;}
@@ -309,14 +329,14 @@ table.ch-table th{text-align:left;padding:6px 8px;font-size:11px;font-weight:700
 table.ch-table td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle;}
 table.ch-table input{border:1px solid transparent;background:transparent;border-radius:5px;padding:5px 6px;
   font-size:13px;width:100%;}
-table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;}
+table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(--card);}
 .row-del{border:none;background:transparent;color:var(--ink-faint);font-size:14px;padding:2px 5px;}
 /* ── AI panel in exam task modal ── */
 .ai-panel{border:1.5px dashed var(--lav);border-radius:12px;padding:14px 16px;background:var(--lav-soft);margin-bottom:14px;}
 .ai-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
 .ai-panel-title{font-size:11.5px;font-weight:800;color:var(--lav);letter-spacing:.04em;text-transform:uppercase;}
 .ai-key-hint{font-size:11px;color:var(--lav);cursor:pointer;text-decoration:underline;background:none;border:none;padding:0;}
-.ai-upload-label{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1.5px solid var(--lav);
+.ai-upload-label{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1.5px solid var(--lav);
   border-radius:9px;padding:9px 15px;font-size:13.5px;font-weight:700;color:var(--lav);cursor:pointer;}
 .ai-upload-label:hover{background:var(--lav);color:#fff;}
 #pdfUpload{display:none;}
@@ -324,7 +344,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
 .ai-progress.show{display:block;}
 .ai-progress-bar{height:100%;background:linear-gradient(90deg,var(--lav),var(--mint));width:0%;transition:width .35s;}
 .ai-status{font-size:12.5px;margin-top:9px;line-height:1.5;min-height:14px;}
-.ai-status.ok{color:#1F7A57;font-weight:600;}
+.ai-status.ok{color:var(--mint-text);font-weight:600;}
 .ai-status.err{color:var(--coral);}
 .ai-status.loading{color:var(--lav);}
 .ai-badge{font-size:9.5px;font-weight:700;background:var(--lav);color:#fff;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle;}
@@ -359,8 +379,8 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
 .dtb-tab{border:none;background:transparent;padding:7px 14px;border-radius:8px;font-size:13.5px;
   font-weight:600;color:var(--ink-soft);cursor:pointer;transition:.12s;white-space:nowrap;}
 .dtb-tab:hover{background:var(--bg);color:var(--ink);}
-.dtb-tab.active{background:var(--ink);color:#fff;}
-.dtb-icon-btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;
+.dtb-tab.active{background:var(--ink-bg);color:#fff;}
+.dtb-icon-btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 13px;
   font-size:13px;font-weight:600;cursor:pointer;color:var(--ink-soft);}
 .dtb-icon-btn:hover{background:var(--bg);color:var(--ink);}
 
@@ -390,12 +410,12 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
 
 /* toast */
 .toast{position:fixed;bottom:calc(var(--nav-h) + 14px);left:50%;transform:translateX(-50%) translateY(20px);
-  background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;
+  background:var(--ink-bg);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;
   opacity:0;transition:.25s;z-index:90;pointer-events:none;white-space:nowrap;}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
 /* legend */
-.cal-legend{display:flex;gap:10px;padding:8px 12px;background:rgba(255,255,255,0.9);
+.cal-legend{display:flex;gap:10px;padding:8px 12px;background:var(--glass);
   position:absolute;bottom:0;left:0;right:0;font-size:10.5px;color:var(--ink-soft);flex-wrap:wrap;}
 .cal-legend span{display:flex;align-items:center;gap:4px;}
 .swatch{width:10px;height:10px;border-radius:3px;display:inline-block;}
@@ -443,6 +463,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
         <div class="stat-pill">🔥 <span id="streakValD">0</span> &nbsp;⭐ <span id="starValD">0</span></div>
+        <button type="button" class="theme-toggle" aria-label="Dark mode" title="Switch between light and dark mode"><span class="t-sun">☀️</span><span class="t-moon">🌙</span></button>
         <button id="settingsBtnD" class="dtb-icon-btn">⚙️ Settings</button>
       </div>
     </div>
@@ -469,7 +490,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
         </div>
         <div class="cal-legend" style="position:static;">
           <span><i class="swatch" style="background:var(--grey-soft);border:1px solid var(--grey)"></i>Sleep/School</span>
-        <span><i class="swatch" style="background:#D6E6FF;border:1px solid #4D8DEE"></i>Fixed</span>
+        <span><i class="swatch" style="background:var(--blue-soft);border:1px solid #4D8DEE"></i>Fixed</span>
           <span><i class="swatch" style="background:var(--coral)"></i>Task</span>
           <span style="margin-left:auto;color:var(--ink-faint)">Click block for details · click empty slot to add task · drag to move</span>
         </div>
@@ -522,6 +543,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
       </div>
       <div id="weekLabel" style="flex:1;"></div>
       <div class="stat-pill">🔥 <span id="streakVal">0</span> &nbsp;⭐ <span id="starVal">0</span></div>
+      <button type="button" class="theme-toggle" aria-label="Dark mode" title="Switch between light and dark mode"><span class="t-sun">☀️</span><span class="t-moon">🌙</span></button>
       <button id="settingsBtn">⚙️</button>
     </div>
 
@@ -537,7 +559,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
       </div>
       <div class="cal-legend">
         <span><i class="swatch" style="background:var(--grey-soft);border:1px solid var(--grey)"></i>Sleep/School</span>
-        <span><i class="swatch" style="background:#D6E6FF;border:1px solid #4D8DEE"></i>Fixed</span>
+        <span><i class="swatch" style="background:var(--blue-soft);border:1px solid #4D8DEE"></i>Fixed</span>
         <span><i class="swatch" style="background:var(--coral)"></i>Task</span>
         <span style="margin-left:auto;color:var(--ink-faint)">Tap block · tap empty to add</span>
       </div>
@@ -582,7 +604,6 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:#fff;
     <div class="fo-warn" id="foWarn">⚠️ You left the screen — this 25-minute round restarted. Stay on this screen to keep your progress!</div>
     <button class="fo-skip-btn" id="foSkip" style="display:none;">Skip break →</button>
     <button class="fo-exit-btn" id="foExit">Exit (rounds you finished are saved)</button>
-    <button class="fo-ff-btn" id="foFF">⏩ Fast-forward for demo</button>
   </div>
 
 </div><!-- /app -->
@@ -623,6 +644,12 @@ function dateKey(d){const x=startOfDay(d);return x.getFullYear()+'-'+String(x.ge
 function parseDate(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);}
 function mondayOf(d){const x=startOfDay(d);const dow=(x.getDay()+6)%7;return addDays(x,-dow);}
 function slotLabel(i){return String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00');}
+// <select> of half-hour times (the calendar's resolution). An existing off-grid value is kept as an extra option.
+function timeSelect(id,value){
+  const opts=Array.from({length:48},(_,i)=>slotLabel(i));
+  if(value&&!opts.includes(value)){opts.push(value);opts.sort();}
+  return `<select id="${id}">${opts.map(v=>`<option${v===value?' selected':''}>${v}</option>`).join('')}</select>`;
+}
 function timeToSlot(t){const[h,m]=t.split(':').map(Number);return h*2+(m>=30?1:0);}
 function timeToMin(t){const[h,m]=t.split(':').map(Number);return h*60+m;}
 function slotToTime(s){s=((s%48)+48)%48;return String(Math.floor(s/2)).padStart(2,'0')+':'+(s%2?'30':'00');}
@@ -771,7 +798,7 @@ async function logoutUser(){
 }
 
 /* ---------- cloud session: load, save, live sync ---------- */
-let unsubRemote=null,pendingRemote=null,lastRemoteTs=0,lastSavedJson='',lastSyncedJson='',lastProfileJson='',cloudTimer=null;
+let unsubRemote=null,pendingRemote=null,lastRemoteTs=0,lastSavedJson='',lastSyncedJson='',lastSeenJson='',lastProfileJson='',cloudTimer=null;
 
 async function startCloudSession(user){
   const ref=fbDb.collection('users').doc(user.uid);
@@ -785,6 +812,7 @@ async function startCloudSession(user){
   currentUser={username:d.username,displayName:d.displayName||d.username,uid:user.uid};
   try{ud=JSON.parse(d.dataJson)||emptyUserData();}catch(e){ud=emptyUserData();}
   lastRemoteTs=d.updatedAt||0;
+  lastSeenJson=d.dataJson;
   lastProfileJson='';
   hydrateState();
   collectUserData();
@@ -834,8 +862,8 @@ async function pushCloud(){
   if(json===lastSyncedJson)return;
   if(json.length>950000){showToast('⚠️ Data too large to sync (over ~1 MB). Remove large notes or chapter text.');return;}
   const ts=Date.now();
-  const prevSynced=lastSyncedJson,prevTs=lastRemoteTs;
-  lastSyncedJson=json;lastRemoteTs=ts;
+  const prevSynced=lastSyncedJson,prevTs=lastRemoteTs,prevSeen=lastSeenJson;
+  lastSyncedJson=lastSeenJson=json;lastRemoteTs=ts;
   try{
     await fbDb.collection('users').doc(currentUser.uid).set({dataJson:json,deviceId:DEVICE_ID,updatedAt:ts},{merge:true});
     const sj=JSON.stringify(stickers);
@@ -844,7 +872,7 @@ async function pushCloud(){
       lastProfileJson=sj;
     }
   }catch(e){
-    lastSyncedJson=prevSynced;lastRemoteTs=prevTs;
+    lastSyncedJson=prevSynced;lastRemoteTs=prevTs;lastSeenJson=prevSeen;
     console.warn('Stackle sync failed',e);
     clearTimeout(cloudTimer);cloudTimer=setTimeout(pushCloud,10000);
   }
@@ -854,7 +882,9 @@ function listenRemote(){
   unsubRemote=fbDb.collection('users').doc(currentUser.uid).onSnapshot(snap=>{
     if(!snap.exists||snap.metadata.hasPendingWrites)return;
     const d=snap.data();
-    if(d.deviceId===DEVICE_ID||(d.updatedAt||0)<=lastRemoteTs)return;
+    // compare content, not timestamps: another device's clock may be behind this one
+    if(d.deviceId===DEVICE_ID||d.dataJson===lastSeenJson)return;
+    lastSeenJson=d.dataJson;
     pendingRemote=d;
     applyRemoteIfIdle();
   },err=>console.warn('Stackle live sync error',err));
@@ -1129,6 +1159,16 @@ const DEFAULT_CHAPTER_MIN=120, DEFAULT_CHAPTER_SESSIONS=2;
 const fmtHrs=min=>(+((Number(min)||0)/60).toFixed(2))+'h'; // minutes -> '1h', '0.5h', '2.5h'
 const chapIsChallenging=c=>c&&(c.challenging!==undefined?!!c.challenging:(Number(c.difficulty)||0)>=4);
 function chapLen(c){return Math.max(1,Math.ceil((Number(c.durationMin)||30)/30));}
+// A starred (challenging) chapter gets one extra 1-hour study block on top of its normal sessions.
+const CHALLENGE_EXTRA_SLOTS=2;
+const chapExtraLen=c=>chapIsChallenging(c)?CHALLENGE_EXTRA_SLOTS:0;
+const chapStudyLen=c=>chapLen(c)+chapExtraLen(c);
+const chapTotalMin=c=>(Number(c.durationMin)||0)+chapExtraLen(c)*30;
+function chapSessionSizes(c){
+  const sizes=splitBlocks(chapLen(c),Math.max(1,Math.min(8,Number(c.sessions)||1)));
+  if(chapExtraLen(c))sizes.push(chapExtraLen(c));
+  return sizes;
+}
 
 // ── Not enough free time before a deadline? Scale the plan down to the time that is actually left. ──
 // Free slots before the deadline, using the same extended window as squeezeInto (only fixed schedules and
@@ -1156,14 +1196,52 @@ function allocateSlots(items,total){
   return out;
 }
 let lastCompressed=[]; // [{taskName, fromSlots, toSlots}] — tasks whose time was scaled down to fit
-function removeTaskBlocks(asgn,taskId){for(let i=asgn.length-1;i>=0;i--)if(asgn[i].taskId===taskId)asgn.splice(i,1);}
+// A block survives a rebuild if it has finished study, or the student set its time by hand (a.manual).
+function isKept(a){return !!a.manual||countDone(a)>0;}
+// Removes a task's newly planned blocks; kept blocks are never removed.
+function removeTaskBlocks(asgn,taskId){for(let i=asgn.length-1;i>=0;i--)if(asgn[i].taskId===taskId&&!isKept(asgn[i]))asgn.splice(i,1);}
+
+// ── Keeping finished study across rebuilds ──
+// Gives every chapter a stable id and stamps it on that chapter's blocks, so finished study stays with the
+// right chapter when chapters are reordered or deleted.
+function tagChapters(task){
+  if(task.type!=='exam'||!Array.isArray(task.chapters))return;
+  task.chapters.forEach(c=>{if(!c.cid)c.cid=uid();});
+  assignments.forEach(a=>{if(a.taskId===task.id&&!a.chapterId&&task.chapters[a.sessionIndex])a.chapterId=task.chapters[a.sessionIndex].cid;});
+}
+// The blocks a rebuild must keep: those with finished study, and upcoming ones the student timed by hand. A block
+// whose time has passed is trimmed to its finished part (or dropped if nothing was done), so the rest is planned again.
+function blocksToKeep(old){
+  const now=new Date(),todayK=dateKey(now),nowMin=now.getHours()*60+now.getMinutes();
+  return old.filter(a=>{
+    const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return false;
+    const done=countDone(a);if(!done&&!a.manual)return false;
+    if(t.type==='exam'&&a.chapterId&&Array.isArray(t.chapters)){
+      const i=t.chapters.findIndex(c=>c.cid===a.chapterId);
+      if(i<0)return false; // that chapter was deleted
+      a.sessionIndex=i;
+    }
+    const ended=a.date<todayK||(a.date===todayK&&(a.startSlot+a.len)*30<=nowMin);
+    if(ended&&!done)return false;    // hand-timed but missed: plan that study again
+    if(ended&&done<a.len)a.len=done; // units are always completed in order, so the finished ones are 0..done-1
+    a.overdue=a.date>t.dueDate;
+    return true;
+  });
+}
+// Slots already covered by kept blocks of a task (optionally filtered), so they are not planned twice.
+function keptSlots(asgn,taskId,match){return asgn.reduce((n,a)=>n+(a.taskId===taskId&&isKept(a)&&(!match||match(a))?a.len:0),0);}
+const studyUsed=(asgn,task,i)=>keptSlots(asgn,task.id,a=>!a.followUp&&a.sessionIndex===i&&(a.phase==='study'||a.phase==='study-late'));
+const revUsed=(asgn,task,i)=>keptSlots(asgn,task.id,a=>!a.followUp&&a.sessionIndex===i&&a.phase==='revision');
+const revFullLen=c=>Math.max(1,Math.round(chapLen(c)*0.25));
+// Takes `used` slots off the front of a list of session sizes; keeps each remaining session's original number.
+function consumeSessions(sizes,used){return sizes.map((len,i)=>{const c=Math.min(len,used);used-=c;return{len:len-c,i};}).filter(x=>x.len>0);}
 
 function scheduleRegular(task,asgn,today){
   const first=scheduleRegularCore(task,asgn,today,null);
   if(!first.length||(task.startTime&&task.endTime))return first;
   const due=parseDate(task.dueDate),dl=due>today?due:today;
   removeTaskBlocks(asgn,task.id);
-  const tot=Math.max(1,Math.ceil((Number(task.durationMin)||30)/30));
+  const tot=Math.max(0,Math.max(1,Math.ceil((Number(task.durationMin)||30)/30))-keptSlots(asgn,task.id));
   const free=freeSlotsBefore(asgn,today,dl);
   if(free<=0||free>=tot)return scheduleRegularCore(task,asgn,today,null); // nothing to scale — keep the normal result and warning
   const second=scheduleRegularCore(task,asgn,today,free);
@@ -1178,19 +1256,20 @@ function scheduleExam(task,asgn,today){
   const totalDays=Math.max(1,Math.round((due-today)/86400000)+1);
   const hasRev=totalDays>2;
   const chaps=examChaps(task);
-  const study=chaps.map(chapLen);
-  const rev=chaps.map((c,i)=>Math.max(1,Math.round(study[i]*(chapIsChallenging(c)?0.5:0.25))));
   removeTaskBlocks(asgn,task.id);
+  const study=chaps.map((c,i)=>Math.max(0,chapStudyLen(c)-studyUsed(asgn,task,i))); // only what is still left to do
+  const rev=chaps.map((c,i)=>Math.max(0,revFullLen(c)-revUsed(asgn,task,i)));
   const free=freeSlotsBefore(asgn,today,fullEnd);
   const items=hasRev?study.concat(rev):study.slice();
   const need=items.reduce((a,b)=>a+b,0);
   if(free<=0||free>=need)return scheduleExamCore(task,asgn,today,null); // nothing to scale — keep the normal result and warning
-  const scaled=allocateSlots(items,free); // study time and revision time shrink by the same proportion
+  const shares=allocateSlots(items.filter(n=>n>0),free); // study time and revision time shrink by the same proportion
+  const scaled=items.map(n=>n>0?shares.shift():0);
   const plan={study:scaled.slice(0,study.length),rev:hasRev?scaled.slice(study.length):study.map(()=>0)};
   const second=scheduleExamCore(task,asgn,today,plan);
   lastCompressed.push({taskName:task.name,fromSlots:need,toSlots:Math.min(free,need)});
   // chapters that could not be given even 30 minutes (fewer free slots than chapters) are reported, not silently dropped
-  plan.study.forEach((n,idx)=>{ if(n<=0)second.push({taskName:task.name,len:study[idx],detail:'study: '+chapName(task,idx),
+  plan.study.forEach((n,idx)=>{ if(n<=0&&study[idx]>0)second.push({taskName:task.name,len:study[idx],detail:'study: '+chapName(task,idx),
     reason:'no free time left before the exam — all remaining free time was shared across the other chapters',
     windowDesc:'searched '+dateKey(today)+' → '+dateKey(fullEnd)+' ('+(study[idx]*30)+'min needed)'}); });
   return second;
@@ -1200,14 +1279,15 @@ function scheduleRegularCore(task,asgn,today,totOverride){
   let sizes;
   if(task.startTime&&task.endTime){ // start/end = each session's window; "sessions" = how many of them
     const len1=Math.max(1,Math.ceil((timeToMin(task.endTime)-timeToMin(task.startTime))/30));
-    sizes=new Array(Math.max(1,Number(task.sessions)||1)).fill(len1);
+    sizes=consumeSessions(new Array(Math.max(1,Number(task.sessions)||1)).fill(len1),keptSlots(asgn,task.id)).map(x=>x.len);
   }else{ // total time needed (hours entered by the student)
     const tot=totOverride||Math.max(1,Math.ceil((Number(task.durationMin)||30)/30));
     // keep each sitting to at most 2 hours (and never longer than the daily study limit) — split further if needed
     const capSlots=Math.max(1,Math.min(4,Math.floor(Math.min(schoolDayCapHours,nonSchoolDayCapHours)*2)));
     const ses=Math.min(tot,Math.max(Number(task.sessions)||1,Math.ceil(tot/capSlots)));
-    sizes=splitBlocks(tot,ses);
+    sizes=totOverride?splitBlocks(tot,ses):consumeSessions(splitBlocks(tot,ses),keptSlots(asgn,task.id)).map(x=>x.len);
   }
+  if(!sizes.length)return uns; // everything is already finished
   // spread sessions evenly from today to the deadline instead of front-loading them
   const span=Math.max(1,Math.round((due-today)/86400000)+1);
   let cur=today;
@@ -1262,7 +1342,7 @@ function scheduleExamCore(task,asgn,today,plan){
   const uns=[],due=parseDate(task.dueDate);
   const totalDays=Math.max(1,Math.round((due-today)/86400000)+1);
   const chaps=examChaps(task);
-  const chSizes=plan?plan.study:chaps.map(chapLen); // total 30-min slots needed per chapter (plan = scaled-down lengths when time is short)
+  const chSizes=plan?plan.study:chaps.map((c,i)=>Math.max(0,chapStudyLen(c)-studyUsed(asgn,task,i))); // slots still to study per chapter (plan = scaled-down lengths when time is short)
   let revDays,studyDays;
   if(totalDays<=2){studyDays=totalDays;revDays=0;}
   else{revDays=Math.max(2,Math.min(4,Math.round(totalDays*0.3)));if(revDays>=totalDays)revDays=Math.max(1,totalDays-1);studyDays=totalDays-revDays;}
@@ -1281,10 +1361,12 @@ function scheduleExamCore(task,asgn,today,plan){
     if(totalLen<=0)return;
     // Split this chapter's total study time into N sessions (student-configurable in
     // the chapters editor, e.g. a 3h chapter as 3x1h sessions instead of one 3h block).
-    const sessionCount=Math.max(1,Math.min(8,Number(chapter.sessions)||1));
-    const sessionSizes=splitBlocks(totalLen,sessionCount);
-    sessionSizes.forEach((len,sIdx)=>{
-      const extra={sessionIndex:idx,phase:'study',overdue:false,chapterSessionNum:sIdx+1,chapterSessionTotal:sessionSizes.length};
+    // A starred chapter has one more session: the extra hour (see chapSessionSizes).
+    let sessionSizes,numbered;
+    if(plan){sessionSizes=splitBlocks(totalLen,chapSessionSizes(chapter).length);numbered=sessionSizes.map((len,i)=>({len,i}));}
+    else{sessionSizes=chapSessionSizes(chapter);numbered=consumeSessions(sessionSizes,studyUsed(asgn,task,idx));}
+    numbered.forEach(({len,i:sIdx})=>{
+      const extra={sessionIndex:idx,chapterId:chapter.cid,phase:'study',overdue:false,chapterSessionNum:sIdx+1,chapterSessionTotal:sessionSizes.length};
       // All passes search forward from sCur (never reset back to 'today') so that later
       // chapters in the list can never land on an earlier date than an earlier chapter —
       // this keeps calendar blocks in the exact order the student arranged the chapters.
@@ -1324,10 +1406,10 @@ function scheduleExamCore(task,asgn,today,plan){
     while(dc<=fullEnd){rl.push(new Date(dc));dc=addDays(dc,1);}
     if(!rl.length)rl.push(fullEnd<revFloorBase?revFloorBase:fullEnd);
     chSizes.forEach((len,idx)=>{
-      const rlen=plan?plan.rev[idx]:Math.max(1,Math.round(len*(chapIsChallenging(chaps[idx])?0.5:0.25))); // starred chapters get double revision time
+      const rlen=plan?plan.rev[idx]:Math.max(0,revFullLen(chaps[idx])-revUsed(asgn,task,idx));
       if(rlen<=0)return;
       const td=rl[idx%rl.length];
-      const extra={sessionIndex:idx,phase:'revision',overdue:false,chapterSessionNum:1,chapterSessionTotal:1};
+      const extra={sessionIndex:idx,chapterId:chaps[idx].cid,phase:'revision',overdue:false,chapterSessionNum:1,chapterSessionTotal:1};
       // All revision passes search from revFloorBase forward (never 'today') so a quick
       // revision can never be scheduled before deep study for this exam has happened.
       let p=placeChunk(task,asgn,rlen,td,fullEnd,extra);
@@ -1371,10 +1453,11 @@ function scheduleFollowUp(task,chIdx,rating){
     wend=lastDay;len=revLen;phase='revision-final';
   }
   if(wend<today)wend=today;
-  return placeChunk(task,assignments,len,today,wend,{sessionIndex:chIdx,phase,overdue:false});
+  return placeChunk(task,assignments,len,today,wend,{sessionIndex:chIdx,chapterId:c.cid,followUp:true,phase,overdue:false}); // extra session: not counted against the plan
 }
 function runScheduler(){
-  assignments=[];lastUnscheduled=[];lastCompressed=[];
+  variableTasks.forEach(tagChapters);
+  assignments=blocksToKeep(assignments);lastUnscheduled=[];lastCompressed=[];
   const today=startOfDay(new Date());
   [...variableTasks].sort((a,b)=>{
     const dc=a.dueDate.localeCompare(b.dueDate);
@@ -1389,11 +1472,9 @@ function runScheduler(){
 /* =============================================
    STICKER SYSTEM
    ============================================= */
-function todayBlocksDone(){
-  const k=dateKey(new Date());
-  let c=0;
-  for(const key of completedSlots){if(key.startsWith(k+'|'))c++;}
-  return c;
+function todayFocusRounds(){
+  // one common sticker is awarded per finished focus round, so manual "log as done" never counts here
+  return (stickers[dateKey(new Date())]||[]).filter(s=>s.rarity==='common').length;
 }
 function awardSticker(rarity,reason){
   const k=dateKey(new Date());
@@ -1418,10 +1499,10 @@ function showStickerPop(emoji,rarity,reason){
   setTimeout(()=>pop.classList.remove('show'),2200);
 }
 function checkDayMilestones(){
-  const done=todayBlocksDone();
-  // 4 blocks (2h) → rare sticker once
+  const done=todayFocusRounds();
+  // 4 focus rounds → rare sticker once
   if(done===4)awardSticker('rare','2 hours studied today! 🔥');
-  // 8 blocks (4h) → ultra sticker once
+  // 8 focus rounds → ultra sticker once
   if(done===8)awardSticker('ultra','4 hours studied today!! 🏆');
 }
 function totalStickerCount(){return Object.values(stickers).reduce((s,a)=>s+a.length,0);}
@@ -1713,7 +1794,7 @@ function makeTaskBlock(a,layout){
       document.removeEventListener('mousemove',onMove);
       document.removeEventListener('mouseup',onUp);
       if(newLen!==startLen){
-        a.len=newLen;
+        a.len=newLen;a.manual=true;
         saveCurrentData();renderWeek();
         showToast('Extended to '+(newLen*30)+' min');
       }
@@ -1723,7 +1804,11 @@ function makeTaskBlock(a,layout){
   });
   return el;
 }
-function countDone(a){let c=0;for(let i=0;i<a.len;i++){if(completedSlots.has(a.date+'|'+a.id+'|'+i))c++;}return c;}
+// Keys are "date|blockId|unit". Progress is matched on block id + unit only, so it follows a block that is moved
+// to another day, while the date still records when it was studied (used for the streak).
+function doneUnits(a){const u=new Set();for(const k of completedSlots){const p=k.split('|');if(p[1]===a.id&&Number(p[2])<a.len)u.add(Number(p[2]));}return u;}
+function countDone(a){return doneUnits(a).size;}
+function markNextUnitDone(a){const u=doneUnits(a);for(let i=0;i<a.len;i++){if(!u.has(i)){completedSlots.add(a.date+'|'+a.id+'|'+i);return;}}}
 function handleDrop(pl,ds,col,e){
   const rect=col.getBoundingClientRect(),y=e.clientY-rect.top,grab=pl.grabOffset||0;
   if(pl.kind==='task'){
@@ -1731,7 +1816,7 @@ function handleDrop(pl,ds,col,e){
     let slot=viewStart+Math.round((y-grab)/ROWH);slot=Math.max(0,Math.min(SLOTS-a.len,slot));
     // Manual placement is allowed to overlap other blocks (like Outlook/Google Calendar) —
     // overlapping blocks are rendered side-by-side rather than being blocked outright.
-    a.date=ds;a.startSlot=slot;
+    if(a.date!==ds||a.startSlot!==slot){a.date=ds;a.startSlot=slot;a.manual=true;}
     const due=variableTasks.find(t=>t.id===a.taskId);a.overdue=due?(parseDate(ds)>parseDate(due.dueDate)):false;
     saveCurrentData();renderWeek();showToast('Moved to '+fmtShort(parseDate(ds))+' at '+slotLabel(slot));
   }else if(pl.kind==='fixed'){
@@ -1794,8 +1879,8 @@ function openBlockSheet(a){
     </div>
     <button class="btn btn-accent" id="bsStartFocus">🎯 Start focus session</button>`;
   } else if(isPast){
-    body+=`<div style="background:var(--bg);border-radius:12px;padding:12px;font-size:13.5px;color:var(--ink-soft);margin-bottom:12px;">This block has already passed. Log it as done to catch up.</div>
-    <button class="btn btn-accent" id="bsCatchUp">Log as done (catch up) ⭐</button>`;
+    body+=`<div style="background:var(--bg);border-radius:12px;padding:12px;font-size:13.5px;color:var(--ink-soft);margin-bottom:12px;">This block has already passed. You can log it as done to catch up, but stickers are only earned in focus mode.</div>
+    <button class="btn btn-accent" id="bsCatchUp">Log as done (no sticker)</button>`;
   } else {
     if(isExam){
       const daysUntilExam = Math.max(0, Math.round((parseDate(t.dueDate)-startOfDay(now))/86400000));
@@ -1811,7 +1896,7 @@ function openBlockSheet(a){
         ? `This is your <b>ONLY session</b> to ${verb} this chapter, make it count!`
         : `This is your <b>${ordinal(sessionNum)} session out of ${sessionTotal}</b> to ${verb} this chapter, make it count!`;
       const isCritical = daysUntilExam<=2;
-      body+=`<div style="background:${isCritical?'var(--coral-soft)':'var(--sun-soft)'};border-radius:12px;padding:14px;font-size:13.5px;color:${isCritical?'#8C2E20':'var(--ink-soft)'};line-height:1.5;">
+      body+=`<div style="background:${isCritical?'var(--coral-soft)':'var(--sun-soft)'};border-radius:12px;padding:14px;font-size:13.5px;color:${isCritical?'var(--coral-text)':'var(--ink-soft)'};line-height:1.5;">
         <div style="font-weight:800;margin-bottom:5px;">${isCritical?'⏰':'📚'} ${daysLine}</div>
         ${sessionLine}
       </div>`;
@@ -1864,7 +1949,7 @@ function openEditBlockModal(a){
     <div class="field"><label>Title</label><input id="ebTitle" value="${(t.name||'').replace(/"/g,'&quot;')}"></div>
     <div class="inline-row">
       <div class="field"><label>Date</label><input id="ebDate" type="date" value="${a.date}"></div>
-      <div class="field"><label>Start time</label><input id="ebStart" type="time" step="1800" value="${slotToTime(a.startSlot)}"></div>
+      <div class="field"><label>Start time</label>${timeSelect('ebStart',slotToTime(a.startSlot))}</div>
     </div>
     <div class="field"><label>Duration (minutes, multiples of 30)</label><input id="ebDur" type="number" min="30" step="30" value="${a.len*30}"></div>
     <div class="field"><label>Remarks / extra info</label><textarea id="ebRemarks" rows="3" style="resize:vertical;" placeholder="e.g. bring calculator, focus on diagrams…">${(a.remarks||'').replace(/</g,'&lt;')}</textarea></div>
@@ -1882,10 +1967,16 @@ function openEditBlockModal(a){
     if(newSlot+newLen>SLOTS){showToast('That start time + duration runs past midnight.');return;}
     // Manual edits are allowed to overlap other blocks (like drag-and-drop and quick-add) —
     // overlapping blocks render side-by-side on the calendar rather than being blocked.
-    if(newTitle)t.name=newTitle;
-    a.date=newDate;a.startSlot=newSlot;a.len=newLen;
-    a.remarks=document.getElementById('ebRemarks').value.trim();
-    const due=parseDate(t.dueDate);a.overdue=parseDate(newDate)>due;
+    if(!newDate){showToast('Pick a date.');return;}
+    // look the block up again: the data may have been refreshed since this window was opened
+    const blk=assignments.find(x=>x.id===a.id),task=blk&&variableTasks.find(x=>x.id===blk.taskId);
+    if(!task){closeModal();renderWeek();showToast('This block no longer exists.');return;}
+    if(newTitle)task.name=newTitle;
+    if(blk.date!==newDate||blk.startSlot!==newSlot||blk.len!==newLen){
+      blk.date=newDate;blk.startSlot=newSlot;blk.len=newLen;blk.manual=true; // keep this time when the schedule is rebuilt
+    }
+    blk.remarks=document.getElementById('ebRemarks').value.trim();
+    blk.overdue=parseDate(newDate)>parseDate(task.dueDate);
     closeModal();saveCurrentData();renderWeek();refreshTasksView();
     showToast('Event updated — '+fmtShort(parseDate(newDate))+' at '+newStart);
   };
@@ -1977,7 +2068,7 @@ function pomoRender(msg){
 }
 function completePomodoro(a){
   // one 25-min round = one 30-min unit of this block (keyed by assignment id, so it can't leak onto another block)
-  for(let i=0;i<a.len;i++){const k=a.date+'|'+a.id+'|'+i;if(!completedSlots.has(k)){completedSlots.add(k);break;}}
+  markNextUnitDone(a);
   const emoji=awardSticker('common','25 minutes of focus! 🎉');
   checkDayMilestones();
   renderWeek();saveCurrentData();
@@ -2035,10 +2126,6 @@ document.getElementById('foExit').onclick=()=>{
   exitFocusMode();
   showToast('Focus session ended — rounds you completed are saved.');
 };
-document.getElementById('foFF').onclick=()=>{
-  // fast-forward for demo: jump the current phase to its last 5 seconds
-  if(pomo){pomo.endAt=Date.now()+5000;updateFoTimer();}
-};
 
 // At the start of each study block, pop up an offer to begin a focus session (once per block).
 // It is a floating card (not a modal), so it appears even if another window is open, and it is checked every
@@ -2060,7 +2147,7 @@ function checkBlockStartPrompt(){
   const title=(t.type==='exam'?'Study for ':'')+t.name;
   if(!document.getElementById('pomoPromptStyle')){
     const st=document.createElement('style');st.id='pomoPromptStyle';
-    st.textContent=`#pomoPrompt{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));z-index:270;background:#fff;border-radius:18px;
+    st.textContent=`#pomoPrompt{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));z-index:270;background:var(--card);border-radius:18px;
       padding:16px 18px;box-shadow:0 16px 48px rgba(31,42,68,.35);border:2px solid var(--coral);animation:pomoIn .35s cubic-bezier(.34,1.56,.64,1);}
       @keyframes pomoIn{from{opacity:0;transform:translateX(-50%) translateY(-24px) scale(.96);}to{opacity:1;transform:translateX(-50%);}}
       #pomoPrompt .pp-row{display:flex;gap:8px;margin-top:12px;}
@@ -2099,13 +2186,10 @@ function completeBlock(a,catchUp=false){
   // (not raw calendar slot) so completion can never leak onto a different block
   // that happens to share the same date+time (drag-to-any-time + overlapping blocks
   // both make that collision possible).
-  for(let i=0;i<a.len;i++){
-    const k=a.date+'|'+a.id+'|'+i;
-    if(!completedSlots.has(k)){completedSlots.add(k);break;}
-  }
-  awardSticker('common','30 mins of focus! 🎉');
-  checkDayMilestones();
+  markNextUnitDone(a);
+  // No sticker here: stickers are earned only by finishing a focus round (completePomodoro).
   renderWeek();saveCurrentData();
+  showToast('Logged as done. Stickers are earned in focus mode.');
   const t=variableTasks.find(x=>x.id===a.taskId);
   if(t&&t.type==='exam'){
     // Quiz → auto-scores confidence → schedules follow-up
@@ -2145,26 +2229,26 @@ function renderTasksSheet(body){
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
     <div style="font-size:16px;font-weight:700;font-family:'Fraunces',serif;">Variable Tasks</div>
     <div style="display:flex;gap:8px;">
-      <button style="border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;" id="genSchBtn">⚡ Re-schedule</button>
+      <button style="border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;" id="genSchBtn">⚡ Re-schedule</button>
       <button style="border:none;background:var(--coral);color:#fff;border-radius:9px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;" id="addTaskBtn">+ Add task</button>
     </div>
   </div>`;
 
   if(lastUnscheduled.length){
-    html+=`<div style="background:var(--coral-soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:#8C2E20;margin-bottom:14px;">
+    html+=`<div style="background:var(--coral-soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--coral-text);margin-bottom:14px;">
       <b>⚠️ ${lastUnscheduled.length} session(s) couldn't fit before the deadline:</b>
       ${lastUnscheduled.map(u=>`
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(184,64,47,0.2);">
           <div style="font-weight:700;">• ${u.taskName} — ${u.detail||'session'}</div>
-          ${u.windowDesc?`<div style="font-size:11px;color:#a05548;margin-top:2px;">${u.windowDesc}</div>`:''}
+          ${u.windowDesc?`<div style="font-size:11px;color:var(--coral-text);margin-top:2px;">${u.windowDesc}</div>`:''}
           ${u.reason?`<div style="font-size:11px;margin-top:3px;line-height:1.5;">Why: ${u.reason}</div>`:''}
         </div>`).join('')}
-      <div style="font-size:11px;margin-top:8px;color:#a05548;">💡 Try: reduce chapter durations, free up fixed-schedule time, or move the deadline.</div>
+      <div style="font-size:11px;margin-top:8px;color:var(--coral-text);">💡 Try: reduce chapter durations, free up fixed-schedule time, or move the deadline.</div>
     </div>`;
   }
 
   if(lastCompressed.length){
-    html+=`<div style="background:var(--sun-soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:#7A5A00;margin-bottom:14px;line-height:1.5;">
+    html+=`<div style="background:var(--sun-soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--sun-text);margin-bottom:14px;line-height:1.5;">
       <b>ℹ️ Study time was scaled down to fit before the deadline:</b>
       ${lastCompressed.map(c=>`<div style="margin-top:6px;">• <b>${c.taskName}</b> — only ${fmtHrs(c.toSlots*30)} of free time is left, so its ${fmtHrs(c.fromSlots*30)} plan was shared out in proportion across all chapters/sessions.</div>`).join('')}
       <div style="font-size:11px;margin-top:8px;opacity:.85;">Free up fixed-schedule time or move the deadline, then press Re-schedule to get the full time back.</div>
@@ -2224,7 +2308,7 @@ function buildTasksTable(taskList, overdue){
     const isExam = t.type==='exam';
     const chaps  = isExam ? examChaps(t) : [];
     const totalMin = isExam
-      ? chaps.reduce((s,c)=>s+(Number(c.durationMin)||0), 0)
+      ? chaps.reduce((s,c)=>s+chapTotalMin(c), 0)
       : (Number(t.durationMin)||60);
     const totalH   = (totalMin/60).toFixed(1);
 
@@ -2245,13 +2329,13 @@ function buildTasksTable(taskList, overdue){
               <span style="font-size:11px;color:var(--ink-faint);flex-shrink:0;">${i+1}.</span>
               ${pdfIcon}
               <span style="font-size:12.5px;line-height:1.3;${overdue?'text-decoration:line-through;color:var(--ink-faint);':''}">${c.name||'Chapter '+(i+1)}</span>
-              <span style="font-size:11px;color:var(--ink-faint);white-space:nowrap;margin-left:auto;padding-left:8px;">${fmtHrs(c.durationMin||60)}</span>
+              <span style="font-size:11px;color:var(--ink-faint);white-space:nowrap;margin-left:auto;padding-left:8px;">${chapIsChallenging(c)?'★ ':''}${fmtHrs(chapTotalMin(c)||60)}</span>
             </div>`;}).join('')}
          </div>`
       : `<span style="color:var(--ink-faint);font-size:12.5px;">—</span>`;
 
     html+=`
-      <tr style="border-bottom:1px solid var(--line);${overdue?'opacity:.65;':''}" onmouseover="this.style.background='#FAFBFD'" onmouseout="this.style.background=''">
+      <tr style="border-bottom:1px solid var(--line);${overdue?'opacity:.65;':''}" onmouseover="this.style.background='var(--hover-bg)'" onmouseout="this.style.background=''">
         <td style="padding:11px 12px;">
           <div style="display:flex;align-items:center;gap:8px;">
             <span style="width:10px;height:10px;border-radius:50%;background:${t.color};flex-shrink:0;display:inline-block;${overdue?'opacity:.5;':''}"></span>
@@ -2261,7 +2345,7 @@ function buildTasksTable(taskList, overdue){
         <td style="padding:11px 12px;white-space:nowrap;">
           <span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
             background:${isExam?'var(--coral-soft)':'var(--lav-soft)'};
-            color:${isExam?'#B8402F':'#473A6B'};">
+            color:${isExam?'var(--coral-text)':'var(--lav-text)'};">
             ${isExam?'Exam / Test':'Task / HW'}
           </span>
         </td>
@@ -2273,7 +2357,7 @@ function buildTasksTable(taskList, overdue){
         <td style="padding:11px 12px;min-width:220px;">${chapCell}</td>
         <td style="padding:11px 8px;white-space:nowrap;">
           <div style="display:flex;gap:6px;">
-            ${overdue?'':`<button style="border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;" data-edit="${t.id}">Edit</button>`}
+            ${overdue?'':`<button style="border:1px solid var(--line);background:var(--card);border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;" data-edit="${t.id}">Edit</button>`}
             <button style="border:1px solid var(--coral-soft);background:var(--coral-soft);border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600;color:var(--coral);cursor:pointer;" data-del="${t.id}">Delete</button>
           </div>
         </td>
@@ -2408,7 +2492,7 @@ function renderScheduleSheet(body){
       const durMin=((e>s?e-s:(SLOTS-s)+e))*30;
       const durLabel=durMin<60?durMin+' min':(durMin/60)+'h'+(durMin%60?(durMin%60)+'m':'');
       html+=`
-        <tr style="border-bottom:1px solid var(--line);" onmouseover="this.style.background='#FAFBFD'" onmouseout="this.style.background=''">
+        <tr style="border-bottom:1px solid var(--line);" onmouseover="this.style.background='var(--hover-bg)'" onmouseout="this.style.background=''">
           <td style="padding:11px 12px;">
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="width:10px;height:10px;border-radius:50%;background:var(--grey);flex-shrink:0;display:inline-block;"></span>
@@ -2420,7 +2504,7 @@ function renderScheduleSheet(body){
           <td style="padding:11px 12px;white-space:nowrap;color:var(--ink-soft);">${durLabel}</td>
           <td style="padding:11px 8px;white-space:nowrap;">
             <div style="display:flex;gap:6px;">
-              <button style="border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;" data-fsed="${fs.id}">Edit</button>
+              <button style="border:1px solid var(--line);background:var(--card);border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;" data-fsed="${fs.id}">Edit</button>
               <button style="border:1px solid var(--coral-soft);background:var(--coral-soft);border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600;color:var(--coral);cursor:pointer;" data-fsdel="${fs.id}">Delete</button>
             </div>
           </td>
@@ -2556,7 +2640,7 @@ function renderQuizHistorySheet(body){
                   return `<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--bg);border-radius:9px;">
                     <span style="flex:1;font-size:12.5px;line-height:1.3;">${it.name}</span>
                     ${latest?`<span style="font-size:11px;font-weight:700;color:${pctToColour(latest.score)};white-space:nowrap;">${latest.score}%</span>`:''}
-                    <button data-take-quiz="${histKey.replace(/"/g,'&quot;')}" style="border:1px solid var(--lav);background:#fff;color:var(--lav);border-radius:7px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${attempts.length?'Retake':'Take Quiz'}</button>
+                    <button data-take-quiz="${histKey.replace(/"/g,'&quot;')}" style="border:1px solid var(--lav);background:var(--card);color:var(--lav);border-radius:7px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${attempts.length?'Retake':'Take Quiz'}</button>
                   </div>`;
                 }).join('')}
               </div>
@@ -2849,7 +2933,7 @@ function openModal(html){
   document.getElementById('modalBox').querySelector('#mClose')?.addEventListener('click',closeModal);
 }
 function closeModal(){document.getElementById('modalOverlay').classList.remove('show');document.getElementById('modalBox').innerHTML='';
-  if(typeof applyRemoteIfIdle==='function')applyRemoteIfIdle();
+  if(typeof applyRemoteIfIdle==='function')setTimeout(applyRemoteIfIdle,0); // after the caller has saved its own edit
   if(typeof tutorialAfterModal==='function')tutorialAfterModal();}
 
 function openAddTask(ds,slot){
@@ -3212,12 +3296,12 @@ function renderSyllabusChapterPicker(hostEl, key, t, isNew){
   function renderList(){
     const totalMin = items.filter(it=>selected.has(it.id)).reduce((s,it)=>s+it.durationMin,0);
     return `
-      <div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;">
+      <div style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
           <span id="pickerSummary" style="font-size:12px;color:var(--ink-soft);"><b>${selected.size}</b> of ${items.length} chapters selected \u00b7 ${(totalMin/60).toFixed(1)}h total</span>
           <div style="display:flex;gap:6px;">
-            <button type="button" id="pickAllBtn" style="border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">All</button>
-            <button type="button" id="pickNoneBtn" style="border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">None</button>
+            <button type="button" id="pickAllBtn" style="border:1px solid var(--line);background:var(--card);border-radius:7px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">All</button>
+            <button type="button" id="pickNoneBtn" style="border:1px solid var(--line);background:var(--card);border-radius:7px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">None</button>
           </div>
         </div>
         <div id="pickerScrollArea" style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;">
@@ -3690,7 +3774,7 @@ function openEditTaskModal(task){
   const isExam  = t.type==='exam';
   const hasKey  = !!getApiKey();
   const chapCount = examChaps(t).length;
-  const chapMin   = isExam ? examChaps(t).reduce((s,c)=>s+(c.durationMin||0),0) : 0;
+  const chapMin   = isExam ? examChaps(t).reduce((s,c)=>s+chapTotalMin(c),0) : 0;
 
   const levelSubjects = syllabusForCurrentLevel();
   const syllabusOptions = levelSubjects.map(([key,e])=>`<option value="${key}">${e.label}</option>`).join('');
@@ -3698,14 +3782,14 @@ function openEditTaskModal(task){
   const syllabusPanel = isExam ? `
     <div class="ai-panel" style="border-color:var(--mint);background:var(--mint-soft);">
       <div class="ai-panel-head">
-        <span class="ai-panel-title" style="color:#1F7A57;">📚 Syllabus Library</span>
-        <span style="font-size:10px;font-weight:700;color:#1F7A57;background:#fff;border-radius:4px;padding:2px 6px;">FREE · INSTANT</span>
+        <span class="ai-panel-title" style="color:var(--mint-text);">📚 Syllabus Library</span>
+        <span style="font-size:10px;font-weight:700;color:var(--mint-text);background:var(--card);border-radius:4px;padding:2px 6px;">FREE · INSTANT</span>
       </div>
       <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:10px;">
         Pick a subject below — a list of chapters (from the official syllabus's guiding questions) will appear right here for you to choose from.
         ${levelLabel?` Showing subjects for <b>${levelLabel}</b>.`:` <button id="setLevelHint" style="border:none;background:none;color:var(--lav);font-weight:700;text-decoration:underline;cursor:pointer;padding:0;font-size:12.5px;">Set your level</button> to narrow this list.`}
       </div>
-      <select id="syllabusPick" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font-size:13px;background:#fff;">
+      <select id="syllabusPick" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font-size:13px;background:var(--card);">
         <option value="">Choose a subject…</option>
         ${syllabusOptions}
       </select>
@@ -3815,7 +3899,7 @@ function openEditTaskModal(task){
   function renderStagedList(){
     if(!stagedListEl) return;
     stagedListEl.innerHTML = stagedFiles.map((f,i)=>`
-      <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 8px;background:#fff;border-radius:8px;border:1px solid var(--line);">
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 8px;background:var(--card);border-radius:8px;border:1px solid var(--line);">
         <span style="font-size:14px;">📄</span>
         <span style="flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span>
         <span style="font-size:10.5px;color:var(--ink-faint);white-space:nowrap;">${Math.round(f.size/1024)} KB</span>
@@ -3867,7 +3951,7 @@ function openEditTaskModal(task){
 
       const fileRows = files.map(f=>{
         const row=document.createElement('div');
-        row.style.cssText='display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 8px;background:#fff;border-radius:8px;border:1px solid var(--line);';
+        row.style.cssText='display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 8px;background:var(--card);border-radius:8px;border:1px solid var(--line);';
         row.innerHTML=`<span style="font-size:14px;">📄</span>
           <span style="flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span>
           <span class="frow-status" style="color:var(--lav);white-space:nowrap;">queued…</span>`;
@@ -3979,6 +4063,7 @@ function openEditTaskModal(task){
 }
 
 function openChaptersModal(task,fromNew){
+  tagChapters(task); // before any reordering, so finished study stays with its chapter
   if(!Array.isArray(task.chapters)||!task.chapters.length)
     task.chapters=[{name:'Chapter 1',durationMin:DEFAULT_CHAPTER_MIN,difficulty:3,keyTopics:[],sessions:DEFAULT_CHAPTER_SESSIONS}];
 
@@ -3999,7 +4084,7 @@ function openChaptersModal(task,fromNew){
         </td>
         <td style="padding:6px 8px;border-bottom:1px solid var(--line);width:100%;">
           <input type="text" value="${(c.name||'').replace(/"/g,'&quot;')}" data-ci="${i}" data-cf="name"
-            style="width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:13.5px;background:#fff;box-sizing:border-box;">
+            style="width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:13.5px;background:var(--card);box-sizing:border-box;">
           ${hasGQ?`<button data-gqtoggle="${i}" style="border:none;background:none;color:var(--lav);font-size:11px;font-weight:700;cursor:pointer;margin-top:4px;padding:2px 0;">
               ${isOpen?'▼':'▶'} ${c.guidingQuestions.length} guiding question${c.guidingQuestions.length!==1?'s':''} (subchapters)
             </button>`:''}
@@ -4023,7 +4108,7 @@ function openChaptersModal(task,fromNew){
 
       const detailRow = (hasGQ && isOpen) ? `<tr data-gqdetail="${i}">
         <td></td>
-        <td colspan="5" style="padding:4px 8px 14px 8px;border-bottom:1px solid var(--line);background:#FAFAFD;">
+        <td colspan="5" style="padding:4px 8px 14px 8px;border-bottom:1px solid var(--line);background:var(--hover-bg);">
           <div style="display:flex;flex-direction:column;gap:10px;padding:8px 4px 2px;">
             ${c.guidingQuestions.map(gq=>`
               <div style="border-left:3px solid var(--lav);padding-left:10px;">
@@ -4045,7 +4130,7 @@ function openChaptersModal(task,fromNew){
 
   openModal(`
     <h3 style="margin-bottom:4px;">${(task.name||'Exam')} — Chapters</h3>
-    <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:14px;">Drag ⠿ to reorder chapters. Tap the ★ on chapters you find challenging — Stackle gives them extra revision time.</div>
+    <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:14px;">Drag ⠿ to reorder chapters. Tap the ★ on chapters you find challenging — Stackle adds an extra 1-hour study block for each one.</div>
     <div id="sessInfoBox" style="display:none;background:var(--lav-soft);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:var(--ink);margin-bottom:12px;">
       <b>What are sessions?</b> One session means the chapter's total study time is done in one sitting. With 2 sessions, the total study time is split into 2 equal sessions; with 4 sessions, into 4 equal sessions.<br>
       <span style="color:var(--ink-soft);">Example: 2 hours with 4 sessions = 4 × 30-minute sessions.</span>
@@ -4057,8 +4142,8 @@ function openChaptersModal(task,fromNew){
             <th style="width:24px;"></th>
             <th style="text-align:left;padding:6px 8px;font-size:12px;font-weight:700;color:var(--ink-soft);">Chapter title</th>
             <th style="text-align:left;padding:6px 8px;font-size:12px;font-weight:700;color:var(--ink-soft);white-space:nowrap;" title="Total study time for this chapter, in hours (0.5 = 30 minutes)">Study time (hours)</th>
-            <th style="text-align:left;padding:6px 8px;font-size:12px;font-weight:700;color:var(--ink-soft);white-space:nowrap;" >Sessions <button type="button" id="sessInfoBtn" title="One session = all the study time in one sitting. 2 sessions = total study time split into 2 equal sessions; 4 sessions = split into 4 equal sessions." aria-label="What are sessions?" style="border:1px solid var(--lav);background:#fff;color:var(--lav);border-radius:50%;width:17px;height:17px;font-size:11px;font-weight:800;line-height:1;cursor:pointer;padding:0;vertical-align:middle;">i</button></th>
-            <th style="text-align:left;padding:6px 8px;font-size:12px;font-weight:700;color:var(--ink-soft);white-space:nowrap;" title="Star the chapters you find hard">Challenging</th>
+            <th style="text-align:left;padding:6px 8px;font-size:12px;font-weight:700;color:var(--ink-soft);white-space:nowrap;" >Sessions <button type="button" id="sessInfoBtn" title="One session = all the study time in one sitting. 2 sessions = total study time split into 2 equal sessions; 4 sessions = split into 4 equal sessions." aria-label="What are sessions?" style="border:1px solid var(--lav);background:var(--card);color:var(--lav);border-radius:50%;width:17px;height:17px;font-size:11px;font-weight:800;line-height:1;cursor:pointer;padding:0;vertical-align:middle;">i</button></th>
+            <th style="text-align:left;padding:6px 8px;font-size:12px;font-weight:700;color:var(--ink-soft);white-space:nowrap;" title="Star the chapters you find hard to add 1 extra hour of study">Challenging</th>
             <th style="width:32px;"></th>
           </tr>
         </thead>
@@ -4181,7 +4266,7 @@ function openSettingsModal(){
         <div style="display:flex;gap:8px;">
           <input id="setClaudeKey" type="password" placeholder="sk-ant-…" value="${claudeKey}"
             style="flex:1;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13.5px;font-family:monospace;">
-          <button class="setKeyToggle" data-for="setClaudeKey" style="border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 12px;font-size:14px;cursor:pointer;">👁</button>
+          <button class="setKeyToggle" data-for="setClaudeKey" style="border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 12px;font-size:14px;cursor:pointer;">👁</button>
         </div>
         ${claudeKey?`<div style="font-size:11.5px;color:var(--mint);margin-top:6px;">✅ Claude key saved.</div>`:`<div style="font-size:11.5px;color:var(--ink-faint);margin-top:6px;">Paste your key above and click Save.</div>`}
       </div>
@@ -4193,20 +4278,20 @@ function openSettingsModal(){
         <div style="display:flex;gap:8px;">
           <input id="setGeminiKey" type="password" placeholder="AIza…" value="${geminiKey}"
             style="flex:1;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13.5px;font-family:monospace;">
-          <button class="setKeyToggle" data-for="setGeminiKey" style="border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 12px;font-size:14px;cursor:pointer;">👁</button>
+          <button class="setKeyToggle" data-for="setGeminiKey" style="border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 12px;font-size:14px;cursor:pointer;">👁</button>
         </div>
         ${geminiKey?`<div style="font-size:11.5px;color:var(--mint);margin-top:6px;">✅ Gemini key saved.</div>`:`<div style="font-size:11.5px;color:var(--ink-faint);margin-top:6px;">Free tier has generous limits for chapter extraction + quizzes.</div>`}
       </div>
     </div>
 
     <div style="background:var(--mint-soft);border-radius:12px;padding:14px 16px;margin-bottom:18px;">
-      <div style="font-size:12px;font-weight:800;color:#1F7A57;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">🎓 Your Level</div>
+      <div style="font-size:12px;font-weight:800;color:var(--mint-text);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">🎓 Your Level</div>
       <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:10px;">
         Narrows the Syllabus Library and practice quizzes to subjects for your level.
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         ${STUDENT_LEVELS.map(l=>`
-          <button class="level-btn ${studentLevel===l.key?'active':''}" data-level="${l.key}" style="border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;text-align:center;">${l.label}</button>
+          <button class="level-btn ${studentLevel===l.key?'active':''}" data-level="${l.key}" style="border:1.5px solid var(--line);background:var(--card);border-radius:9px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;text-align:center;">${l.label}</button>
         `).join('')}
       </div>
     </div>
@@ -4237,9 +4322,9 @@ function openSettingsModal(){
   if(!document.getElementById('provBtnStyle')){
     const s=document.createElement('style');
     s.id='provBtnStyle';
-    s.textContent=`.prov-btn{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;color:var(--ink);}
-      .prov-btn.active{border-color:var(--lav);background:#fff;box-shadow:0 0 0 2px var(--lav-soft);}
-      .level-btn.active{border-color:var(--mint);background:var(--mint-soft);color:#1F7A57;box-shadow:0 0 0 2px rgba(63,191,147,0.25);}`;
+    s.textContent=`.prov-btn{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;color:var(--ink);}
+      .prov-btn.active{border-color:var(--lav);background:var(--card);box-shadow:0 0 0 2px var(--lav-soft);}
+      .level-btn.active{border-color:var(--mint);background:var(--mint-soft);color:var(--mint-text);box-shadow:0 0 0 2px rgba(63,191,147,0.25);}`;
     document.head.appendChild(s);
   }
 
@@ -4280,7 +4365,7 @@ function openEditFSModal(fs,preset){
     <h3>${isNew?'Add fixed schedule':'Edit schedule'}</h3>
     <div class="field"><label>Name</label><input id="fsName" value="${f.name}"></div>
     <div class="field"><label>Days</label><div id="fsDays" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${DAY_NAMES.map((n,i)=>`<button class="daychip${f.days.includes(i)?' on':''}" data-di="${i}">${n}</button>`).join('')}</div></div>
-    <div class="inline-row"><div class="field"><label>Start</label><input id="fsStart" type="time" value="${f.start}"></div><div class="field"><label>End</label><input id="fsEnd" type="time" value="${f.end}"></div></div>
+    <div class="inline-row"><div class="field"><label>Start</label>${timeSelect('fsStart',f.start)}</div><div class="field"><label>End</label>${timeSelect('fsEnd',f.end)}</div></div>
     <div class="modal-actions">
       <button class="btn btn-primary" id="fsSave">${isNew?'Add':'Save'}</button>
       ${!isNew?`<button class="btn btn-ghost" style="color:var(--coral)" id="fsDel">Delete</button>`:''}
@@ -4299,7 +4384,8 @@ function openEditFSModal(fs,preset){
     f.days=[...selDays].sort();
     f.start=document.getElementById('fsStart').value;
     f.end=document.getElementById('fsEnd').value;
-    if(isNew)fixedSchedules.push(f);
+    const cur=fixedSchedules.find(x=>x.id===f.id); // the data may have been refreshed since this window was opened
+    if(cur)Object.assign(cur,f);else fixedSchedules.push(f);
     closeModal();saveCurrentData();refreshScheduleView();renderWeek();showToast(isNew?'Added!':'Saved!');
   };
   const delB=document.getElementById('fsDel');
@@ -4362,7 +4448,7 @@ function openQuizReviewModal(attempt, onNotesChange){
           <div style="font-size:11px;font-weight:700;color:${ok?'var(--mint)':'var(--coral)'};margin-bottom:4px;">Q${i+1} — ${ok?'Correct ✓':'Wrong ✗'}</div>
           <div style="font-size:13px;font-weight:600;margin-bottom:5px;line-height:1.4;">${q.q}</div>
           ${!ok&&attempt.userAnswers[i]!==-1?`<div style="font-size:12px;color:var(--ink-soft);margin-bottom:2px;">Your answer: <span style="text-decoration:line-through;">${q.opts[attempt.userAnswers[i]]}</span></div>`:''}
-          <div style="font-size:12.5px;font-weight:600;color:${ok?'#1F7A57':'var(--ink)'};">✓ ${q.opts[q.ans]}</div>
+          <div style="font-size:12.5px;font-weight:600;color:${ok?'var(--mint-text)':'var(--ink)'};">✓ ${q.opts[q.ans]}</div>
         </div>`;
       }).join('')}
     </div>
@@ -4542,7 +4628,7 @@ async function openQuizModal(a){
               <div style="font-size:11px;font-weight:700;color:${ok?'var(--mint)':'var(--coral)'};margin-bottom:4px;">Q${i+1} — ${ok?'Correct ✓':'Wrong ✗'}</div>
               <div style="font-size:13px;font-weight:600;margin-bottom:5px;line-height:1.4;">${q.q}</div>
               ${!ok&&userAnswers[i]!==-1?`<div style="font-size:12px;color:var(--ink-soft);margin-bottom:2px;">Your answer: <span style="text-decoration:line-through;">${q.opts[userAnswers[i]]}</span></div>`:''}
-              <div style="font-size:12.5px;font-weight:600;color:${ok?'#1F7A57':'var(--ink)'};">✓ ${q.opts[q.ans]}</div>
+              <div style="font-size:12.5px;font-weight:600;color:${ok?'var(--mint-text)':'var(--ink)'};">✓ ${q.opts[q.ans]}</div>
             </div>`;
           }).join('')}
         </div>
@@ -4694,7 +4780,7 @@ function showToast(msg){
 
 /* extra style for day chips in FSModal */
 const styleEl=document.createElement('style');
-styleEl.textContent=`.daychip{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 9px;font-size:12.5px;font-weight:700;color:var(--ink-soft);}.daychip.on{background:var(--lav);color:#fff;border-color:var(--lav);}`;
+styleEl.textContent=`.daychip{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:6px 9px;font-size:12.5px;font-weight:700;color:var(--ink-soft);}.daychip.on{background:var(--lav);color:#fff;border-color:var(--lav);}`;
 document.head.appendChild(styleEl);
 
 /* =============================================
@@ -4796,7 +4882,7 @@ function renderTutorial(){
     st.textContent=`
     #tutHost{position:relative;z-index:60;}
     .tut-dim{position:fixed;inset:0;background:rgba(31,42,68,.55);z-index:60;}
-    .tut-card{position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + var(--safe-b) + 10px);z-index:61;background:#fff;border-radius:18px;
+    .tut-card{position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + var(--safe-b) + 10px);z-index:61;background:var(--card);border-radius:18px;
       padding:16px 16px 14px;box-shadow:0 12px 40px rgba(31,42,68,.28);border:1px solid var(--line);max-height:60vh;overflow:auto;}
     @media(min-width:900px){.tut-card{left:auto;right:24px;bottom:24px;width:390px;max-height:80vh;}}
     .tut-card.center{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));text-align:center;padding:26px 22px 20px;max-height:90vh;}
@@ -4808,9 +4894,9 @@ function renderTutorial(){
     .tut-card h3{margin:2px 0 6px;font-size:19px;font-family:'Fraunces',serif;}
     .tut-card p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--ink-soft);}
     .tut-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
-    .tut-chip{border:1px solid var(--line-strong);background:#fff;border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:600;color:var(--ink);}
+    .tut-chip{border:1px solid var(--line-strong);background:var(--card);border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:600;color:var(--ink);}
     .tut-chip:active{background:var(--lav-soft);}
-    .tut-primary{border:none;border-radius:11px;padding:11px 16px;font-size:14px;font-weight:700;background:var(--ink);color:#fff;}
+    .tut-primary{border:none;border-radius:11px;padding:11px 16px;font-size:14px;font-weight:700;background:var(--ink-bg);color:#fff;}
     .tut-primary:disabled{opacity:.35;cursor:not-allowed;}
     .tut-accent{border:none;border-radius:11px;padding:10px 14px;font-size:13.5px;font-weight:700;background:var(--coral);color:#fff;width:100%;margin-bottom:10px;}
     .tut-ghost{border:none;background:transparent;color:var(--ink-soft);font-size:12.5px;font-weight:600;padding:8px 6px;}
@@ -4869,7 +4955,7 @@ function renderTutorial(){
   }else{
     inner=`<div style="font-size:42px;margin-bottom:6px;">🎉</div>
       <h3>You're all set!</h3>
-      <p>Your calendar is ready. Tap any empty slot to quick-add, drag blocks to move them, and tick them off to earn stickers. Change anything later in Fixed Schedule, Tasks or ⚙️ Settings.</p>
+      <p>Your calendar is ready. Tap any empty slot to quick-add, drag blocks to move them, and finish focus sessions to earn stickers. Change anything later in Fixed Schedule, Tasks or ⚙️ Settings.</p>
       <button class="tut-primary" data-act="finish" style="width:100%;">Go to my calendar</button>`;
   }
   host.innerHTML=(centered?'<div class="tut-dim"></div>':'')+`<div class="tut-card${centered?' center':''}">${inner}</div>`;
@@ -4921,6 +5007,17 @@ document.getElementById('sheetOverlay').onclick=()=>switchTab('cal');
 document.getElementById('prevBtn').onclick=()=>{weekStart=addDays(weekStart,-7);renderWeek();};
 document.getElementById('nextBtn').onclick=()=>{weekStart=addDays(weekStart,7);renderWeek();};
 document.getElementById('settingsBtn').onclick=()=>openSettingsModal();
+
+// ── Light / dark mode. Remembered on this device only. ──
+function setTheme(theme){
+  if(theme==='dark')document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;
+  document.querySelectorAll('.theme-toggle').forEach(b=>b.setAttribute('aria-pressed',String(theme==='dark')));
+  try{localStorage.setItem('stackle_theme',theme);}catch(e){}
+}
+document.querySelectorAll('.theme-toggle').forEach(b=>{
+  b.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'));
+  b.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+});
 document.getElementById('modalOverlay').addEventListener('click',e=>{if(e.target===document.getElementById('modalOverlay'))closeModal();});
 document.getElementById('v3').onclick=()=>{dayCount=3;document.getElementById('v3').classList.add('active');document.getElementById('v7').classList.remove('active');renderWeek();};
 document.getElementById('v7').onclick=()=>{dayCount=7;document.getElementById('v7').classList.add('active');document.getElementById('v3').classList.remove('active');renderWeek();};
