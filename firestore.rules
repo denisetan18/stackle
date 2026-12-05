@@ -21,12 +21,13 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // Public part of a profile: just the name, looked up one username at a time (no listing).
+    // Public part of a profile: name and level, looked up one username at a time (no listing).
     match /profiles/{name} {
       allow get: if signedIn();
       allow create, update: if signedIn() && name == me()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'displayName']);
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'level'])
+        && request.resource.data.get('level', '') in ['', 'sec1', 'sec2', 'sec3', 'sec4', 'sec5', 'sec4-5'];
 
       // Stickers and focus status: the student and accepted friends only.
       match /private/{docId} {
@@ -34,6 +35,19 @@ service cloud.firestore {
           && (name == me() || accepted(me() + '~' + name) || accepted(name + '~' + me()));
         allow write: if signedIn() && name == me();
       }
+    }
+
+    // Discover list: only students who chose to be listed. Any signed-in student can browse it.
+    match /directory/{name} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 100;
+      allow create, update: if signedIn() && name == me()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'level'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 40
+        && request.resource.data.level in ['sec1', 'sec2', 'sec3', 'sec4', 'sec5', 'sec4-5'];
+      allow delete: if signedIn() && name == me();
     }
 
     // Friend requests, stored as friendships/{from}~{to}.

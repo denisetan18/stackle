@@ -225,8 +225,33 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .fp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fp-state{margin-left:auto;font-size:11px;font-weight:600;color:var(--ink-faint);white-space:nowrap;padding-left:8px;}
 #dsbFriends{margin-top:auto;border-bottom:none;padding-bottom:0;padding-top:12px;border-top:1px solid var(--line);}
-#friendsFloat{position:absolute;right:10px;bottom:44px;z-index:9;width:210px;max-width:60%;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 11px;box-shadow:var(--sh);}
+#friendsFloat{position:absolute;right:10px;bottom:44px;z-index:9;width:240px;max-width:72%;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 11px;box-shadow:var(--sh);}
 #friendsFloat .fp-row{font-size:12px;padding:3px 0;}
+#friendsFloat.folded{width:auto;padding:0;}
+.fp-head{display:flex;align-items:center;gap:6px;}
+.fp-head .fp-tabs{flex:1;}
+.fp-fold{border:none;background:transparent;color:var(--ink-faint);font-size:12px;padding:4px;}
+.fp-fold.open{color:var(--ink);font-size:12.5px;font-weight:700;padding:8px 12px;}
+.fp-fold.open b{background:var(--coral);color:#fff;border-radius:99px;padding:0 6px;font-size:11px;}
+.fp-tabs{display:flex;gap:2px;background:var(--bg);border-radius:9px;padding:2px;margin:2px 0 6px;}
+.fp-tabs button{flex:1;border:none;background:transparent;color:var(--ink-soft);border-radius:7px;padding:5px 6px;font-size:12px;font-weight:700;}
+.fp-tabs button.active{background:var(--card);color:var(--ink);box-shadow:var(--sh);}
+.fp-caption{font-size:10.5px;color:var(--ink-faint);margin:0 0 2px;}
+.fp-link{display:block;width:100%;text-align:left;border:none;background:transparent;color:var(--ink-faint);font-size:11.5px;font-weight:600;padding:2px 0 4px;}
+.fp-link.on{color:var(--coral-text);}
+.fp-empty{font-size:12px;color:var(--ink-faint);padding:4px 0;}
+.fp-scroll{max-height:220px;overflow-y:auto;}
+#friendsFloat .fp-scroll{max-height:150px;}
+.fp-person{display:flex;align-items:center;gap:7px;padding:5px 0;}
+.fp-who{flex:1;min-width:0;display:flex;flex-direction:column;}
+.fp-who .fp-name{font-size:13px;font-weight:600;}
+.fp-user{font-size:10.5px;color:var(--ink-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fp-level{display:inline-block;flex-shrink:0;background:var(--lav-soft);color:var(--lav-text);border-radius:6px;padding:1px 6px;font-size:10.5px;font-weight:700;white-space:nowrap;}
+.fp-add{display:flex;align-items:center;justify-content:center;width:30px;height:28px;flex-shrink:0;border:none;border-radius:8px;background:var(--mint);color:#fff;font-weight:800;}
+.fp-add:disabled{opacity:.4;}
+.fp-sent{font-size:11px;font-weight:700;color:var(--ink-faint);flex-shrink:0;}
+.check-row{display:flex;align-items:flex-start;gap:9px;text-align:left;font-size:12.5px;color:var(--ink-soft);line-height:1.45;margin:0 0 14px;cursor:pointer;}
+.check-row input{margin-top:3px;flex-shrink:0;width:16px;height:16px;}
 .fp-rank{width:20px;flex-shrink:0;text-align:center;font-size:12px;color:var(--ink-faint);}
 .fp-score{margin-left:auto;padding-left:6px;white-space:nowrap;font-size:11px;font-weight:500;color:var(--ink-faint);}
 .fp-score b{font-size:12.5px;color:var(--ink);}
@@ -544,7 +569,6 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
           <div id="dsbUnscheduledList" style="font-size:12.5px;color:var(--ink-soft);"></div>
         </div>
         <div class="dsb-section" id="dsbFriends">
-          <div class="dsb-title">Focus ranking <span class="dsb-sub">🍅 = 25 min block</span></div>
           <div id="dsbFriendsList"></div>
         </div>
       </div>
@@ -737,7 +761,7 @@ function emptyUserData(){
     variableTasks:[],fixedSchedules:[],assignments:[],completedSlotsArr:[],stickers:{},
     weeklyChecklist:[],dailyChecklist:[],notes:'',dayReminders:{},
     practiceQuizHistory:{},
-    settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:''},
+    settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:'',discoverable:false},
     tutorialDone:false,tutorialStep:0, // false => show the first-time guided setup. Older accounts have no flag, so they skip it.
   };
 }
@@ -858,7 +882,7 @@ function collectUserData(){
   ud.variableTasks=variableTasks;
   ud.fixedSchedules=fixedSchedules;
   ud.assignments=assignments;
-  ud.settings={schoolDayCapHours,nonSchoolDayCapHours,studentLevel};
+  ud.settings={schoolDayCapHours,nonSchoolDayCapHours,studentLevel,discoverable};
   ud.practiceQuizHistory=practiceQuizHistory;
   // ud.notes is kept current by the notes textareas' input listeners
   return ud;
@@ -942,7 +966,8 @@ window.addEventListener('pagehide',flushNow);
 /* ---------- friends ----------
    Friendship is two-sided: one student sends a request and the other accepts it.
      friendships/{from}~{to}          {from,to,status:'pending'|'accepted',createdAt}  ("~" can't be in a username)
-     profiles/{username}              {uid,displayName}                     any signed-in student can look one up
+     profiles/{username}              {uid,displayName,level}               any signed-in student can look one up
+     directory/{username}             {uid,displayName,level}               only students who opted in; listed in Discover
      profiles/{username}/private/status {stickersJson,focusing,focusAt}     owner and accepted friends only
    The server rules (firestore.rules) enforce this. Local mode keeps the same relations in localStorage. */
 const LOCAL_FR_KEY='stackle_friendships',USER_RE=/^[a-z0-9._-]{2,30}$/;
@@ -988,6 +1013,7 @@ function stopFriendships(){
   Object.values(friendWatchers).forEach(off=>off());friendWatchers={};
   Object.keys(profileCache).forEach(k=>delete profileCache[k]);
   frDocs={in:{},out:{}};friends=[];friendIn=[];friendOut=[];frError=false;frSig='';
+  directory=null;dirAt=0;dirError=false;
 }
 
 /* ---------- profiles ---------- */
@@ -996,18 +1022,38 @@ const statusRef=u=>profileRef(u).collection('private').doc('status');
 function friendProfile(fn){
   if(CLOUD)return profileCache[fn]||null;
   const u=loadAllUsers()[fn];
-  return u?{displayName:u.displayName,stickers:friends.includes(fn)?(u.data||{}).stickers||{}:{}}:null;
+  return u?{displayName:u.displayName,level:((u.data||{}).settings||{}).studentLevel||'',stickers:friends.includes(fn)?(u.data||{}).stickers||{}:{}}:null;
 }
 function friendName(fn){return (friendProfile(fn)||{}).displayName||fn;}
+function friendLevel(fn){return levelShort((friendProfile(fn)||{}).level);}
 function cacheProfile(fn,patch){return profileCache[fn]=Object.assign(profileCache[fn]||{displayName:fn,stickers:{},focusAt:0},patch);}
 function statusPatch(d){
   let st={};try{st=JSON.parse(d.stickersJson||'{}');}catch(e){}
   return{stickers:st,focusAt:d.focusing&&d.focusAt&&d.focusAt.toMillis?d.focusAt.toMillis():0};
 }
-// Public part only: name. Overwrites the whole document, which also strips stickers older versions put there.
+// Public part only: name and level. Overwrites the whole document, which also strips stickers older versions put there.
+// Students who opted in also get a directory entry, which is what Discover lists.
 async function publishProfile(){
-  try{await profileRef(currentUser.username).set({uid:currentUser.uid,displayName:currentUser.displayName});}
-  catch(e){console.warn('Stackle profile update failed',e);}
+  if(!CLOUD||!currentUser)return true;
+  const me=currentUser.username,base={uid:currentUser.uid,displayName:currentUser.displayName,level:studentLevel};
+  try{
+    await profileRef(me).set(base);
+    const entry=fbDb.collection('directory').doc(me);
+    if(discoverable&&studentLevel)await entry.set({...base,displayName:String(base.displayName).slice(0,40)});
+    else await entry.delete();
+    return true;
+  }catch(e){console.warn('Stackle profile update failed',e);return false;}
+}
+function shareProfile(){
+  dirAt=0;
+  publishProfile().then(ok=>{
+    if(!ok)showToast("Couldn't update your public profile. It will retry next time you open Stackle.");
+    if(currentUser){dirAt=0;renderFriendsPanel();}
+  });
+}
+function setStudentProfile(level,listed){
+  studentLevel=level;discoverable=!!(listed&&level);
+  saveCurrentData();shareProfile();
 }
 async function publishStickers(){
   if(!CLOUD||!currentUser)return;
@@ -1075,7 +1121,7 @@ function focusRanking(mode){
 }
 function rankRow(r){
   const place=r.blocks||r.stickers?(['🥇','🥈','🥉'][r.rank-1]||r.rank+'.'):'–';
-  return `<button type="button" class="fp-row${r.me?' me':''}" data-friends title="${tutEsc(r.name)}: ${r.blocks} focus block${r.blocks!==1?'s':''}, ${r.stickers} sticker${r.stickers!==1?'s':''}">
+  return `<button type="button" class="fp-row${r.me?' me':''}" data-friends title="${tutEsc(r.name)}${r.me||!friendLevel(r.fn)?'':' ('+friendLevel(r.fn)+')'}: ${r.blocks} focus block${r.blocks!==1?'s':''}, ${r.stickers} sticker${r.stickers!==1?'s':''}">
     <span class="fp-rank">${place}</span><span class="fp-name">${tutEsc(r.name)}</span>${r.on?'<span class="focus-dot" title="Online: in a focus session" aria-label="online, in a focus session"></span>':''}
     <span class="fp-score"><b>${r.blocks}</b> 🍅 · ${r.stickers} ⭐</span></button>`;
 }
@@ -1087,26 +1133,100 @@ function rankHtml(limit){
   return `<div class="fp-modes">${[['day','Today'],['week','This week']].map(([m,l])=>`<button type="button" data-rank="${m}" class="${rankMode===m?'active':''}" aria-pressed="${rankMode===m}">${l}</button>`).join('')}</div>
     ${shown.map(rankRow).join('')}${hidden>0?`<button type="button" class="fp-row fp-note" data-friends>+${hidden} more</button>`:''}`;
 }
+/* ---------- Discover: students who opted in to being listed ---------- */
+const DIR_LIMIT=100,DIR_TTL=300000; // refreshed when the tab is opened, otherwise every 5 minutes (saves database reads)
+let directory=null,dirAt=0,dirError=false;
+let panelTab=localStorage.getItem('stackle_panel_tab')==='discover'?'discover':'friends';
+function setPanelTab(t){panelTab=t;localStorage.setItem('stackle_panel_tab',t);if(t==='discover')dirAt=0;renderFriendsPanel();}
+function loadDirectory(){
+  if(!CLOUD){
+    directory=Object.entries(loadAllUsers()).filter(([,u])=>{const st=(u.data||{}).settings||{};return st.discoverable&&st.studentLevel;})
+      .map(([fn,u])=>({fn,name:u.displayName||fn,level:u.data.settings.studentLevel}));
+    return;
+  }
+  if(Date.now()-dirAt<DIR_TTL||document.visibilityState==='hidden'&&directory)return;
+  dirAt=Date.now();
+  fbDb.collection('directory').limit(DIR_LIMIT).get().then(snap=>{
+    if(!currentUser)return;
+    const list=[];
+    snap.forEach(d=>{const v=d.data();list.push({fn:d.id,name:String(v.displayName||d.id),level:v.level});cacheProfile(d.id,{displayName:String(v.displayName||d.id),level:v.level});});
+    directory=list;dirError=false;renderFriendsPanel();
+  }).catch(e=>{console.warn('Stackle Discover unavailable',e);if(!currentUser)return;directory=directory||[];dirError=true;renderFriendsPanel();});
+}
+// Everyone listed who isn't already a friend; your own level first.
+function discoverRows(){
+  const me=currentUser.username;
+  return (directory||[]).filter(r=>r.fn!==me&&!friends.includes(r.fn))
+    .sort((a,b)=>((b.level===studentLevel)-(a.level===studentLevel))||a.name.localeCompare(b.name));
+}
+function discoverHtml(){
+  loadDirectory();
+  const mine=discoverable&&studentLevel
+    ?`<button type="button" class="fp-link" data-listing>You're listed as ${levelShort(studentLevel)} · Change</button>`
+    :`<button type="button" class="fp-link on" data-listing>👋 You're hidden. Show me here too</button>`;
+  if(directory===null)return mine+'<div class="fp-empty">Loading…</div>';
+  if(dirError&&!directory.length)return mine+'<div class="fp-empty">Discover is unavailable right now.</div>';
+  const rows=discoverRows();
+  if(!rows.length)return mine+'<div class="fp-empty">No other students to show yet.</div>';
+  return mine+`<div class="fp-scroll">${rows.map(r=>{
+    const u=tutEsc(r.fn),n=tutEsc(r.name);
+    const action=friendOut.includes(r.fn)?`<span class="fp-sent" title="Request sent, waiting for a reply">Sent ✓</span>`
+      :`<button type="button" class="fp-add" data-add="${u}" title="${friendIn.includes(r.fn)?'Accept friend request':'Send friend request'}" aria-label="${friendIn.includes(r.fn)?'Accept friend request from':'Send friend request to'} ${n}">${friendIn.includes(r.fn)?'✓':'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg>'}</button>`;
+    return `<div class="fp-person"><div class="fp-who" title="${n} (@${u})"><span class="fp-name">${n}</span><span class="fp-user">@${u}</span></div>${levelShort(r.level)?`<span class="fp-level">${levelShort(r.level)}</span>`:''}${action}</div>`;
+  }).join('')}</div>`;
+}
+function openListingModal(){
+  openModal(`<div class="modal-handle"></div><h3>Your Discover listing</h3>
+    <div class="field"><label for="lsLevel">Your level</label><select id="lsLevel">${levelOptions(studentLevel)}</select></div>
+    <label class="check-row"><input type="checkbox" id="lsShow" ${discoverable?'checked':''}><span>${DISCOVER_LABEL}</span></label>
+    <div style="font-size:12px;color:var(--ink-faint);margin-bottom:12px;">Anyone signed in to Stackle can see the list. Your stickers and focus status stay visible to accepted friends only.</div>
+    <div class="modal-actions"><button class="btn btn-accent" id="lsSave">Save</button><button class="btn btn-ghost" id="mClose">Cancel</button></div>`);
+  document.getElementById('lsSave').onclick=()=>{
+    const lv=document.getElementById('lsLevel').value,show=document.getElementById('lsShow').checked;
+    if(!lv){showToast('Choose your level.');return;}
+    setStudentProfile(lv,show);closeModal();showToast(show?'You are listed in Discover.':'You are hidden from Discover.');
+  };
+}
+
+// Phones show the panel as a small card that can be folded away; it starts folded until there are friends.
+function floatIsOpen(){const v=localStorage.getItem('stackle_panel_open');return v===null?!!(friends.length||friendIn.length):v==='1';}
+function setFloatOpen(open){localStorage.setItem('stackle_panel_open',open?'1':'0');renderFriendsPanel();}
+// Only touches the page when something changed, so the Discover list keeps its scroll position.
+function paintPanel(el,html){
+  if(el._html===html)return;
+  const top=el.querySelector('.fp-scroll')?.scrollTop||0;
+  el.innerHTML=html;el._html=html;
+  const list=el.querySelector('.fp-scroll');if(list)list.scrollTop=top;
+  el.querySelectorAll('[data-friends]').forEach(b=>b.onclick=()=>{if(isDesktop())switchDesktopTab('me');else switchTab('me');});
+  el.querySelectorAll('[data-rank]').forEach(b=>b.onclick=()=>setRankMode(b.dataset.rank));
+  el.querySelectorAll('[data-ptab]').forEach(b=>b.onclick=()=>setPanelTab(b.dataset.ptab));
+  el.querySelectorAll('[data-listing]').forEach(b=>b.onclick=openListingModal);
+  el.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>setFloatOpen(b.dataset.fold==='open'));
+  el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.disabled=true;addFriend(b.dataset.add).then(()=>{el._html=null;renderFriendsPanel();});});
+}
 function renderFriendsPanel(){
   if(!currentUser)return;
   if(!CLOUD&&computeFriends())renderFriendSections(); // picks up changes made in another tab
   syncFriendWatchers();
   const asks=friendIn.length?`<button type="button" class="fp-row fp-ask" data-friends>👋 ${friendIn.length} friend request${friendIn.length!==1?'s':''}</button>`:'';
   const note=t=>`<button type="button" class="fp-row fp-note" data-friends>${t}</button>`;
+  const tabs=`<div class="fp-tabs" role="tablist">${[['friends','Friends'],['discover','Discover']].map(([k,l])=>`<button type="button" role="tab" data-ptab="${k}" class="${panelTab===k?'active':''}" aria-selected="${panelTab===k}">${l}</button>`).join('')}</div>`;
+  const body=limit=>asks+(panelTab==='discover'?discoverHtml()
+    :frError?note('Friends are unavailable right now.'):friends.length?`<div class="fp-caption">Focus ranking · 🍅 = 25 min block</div>`+rankHtml(limit):note('No friends yet. Find people under Discover, or add a username under 🏅 Me.'));
   const desk=document.getElementById('dsbFriendsList'),float=document.getElementById('friendsFloat');
-  if(desk)desk.innerHTML=asks+(frError?note('Friends are unavailable right now.'):friends.length?rankHtml(8):note('Add friends under 🏅 Me to compare focus blocks.'));
-  if(float){ // phones: a small card, only once there is something to show, so the calendar stays clear
-    float.style.display=friends.length||friendIn.length?'':'none';
-    float.innerHTML=asks+(friends.length?rankHtml(3):'');
+  if(desk)paintPanel(desk,tabs+body(8));
+  if(float){
+    const open=floatIsOpen();
+    float.style.display='';float.classList.toggle('folded',!open);
+    paintPanel(float,open?`<div class="fp-head">${tabs}<button type="button" class="fp-fold" data-fold="close" aria-label="Hide friends panel">✕</button></div>${body(3)}`
+      :`<button type="button" class="fp-fold open" data-fold="open">👥 Friends${friendIn.length?` <b>${friendIn.length}</b>`:''}</button>`);
   }
-  document.querySelectorAll('[data-friends]').forEach(b=>b.onclick=()=>{if(isDesktop())switchDesktopTab('me');else switchTab('me');});
-  document.querySelectorAll('[data-rank]').forEach(b=>b.onclick=()=>setRankMode(b.dataset.rank));
 }
 
 async function lookupUser(fn){ // null if there is no such student; throws if the lookup itself fails
   if(!CLOUD)return friendProfile(fn);
   const s=await profileRef(fn).get();
-  return s.exists?cacheProfile(fn,{displayName:s.data().displayName||fn}):null;
+  return s.exists?cacheProfile(fn,{displayName:s.data().displayName||fn,level:s.data().level||''}):null;
 }
 async function fetchProfile(fn){try{return await lookupUser(fn);}catch(e){return null;}}
 
@@ -1125,6 +1245,7 @@ function hydrateState(){
   schoolDayCapHours=s.schoolDayCapHours||2;
   nonSchoolDayCapHours=s.nonSchoolDayCapHours||4;
   studentLevel=s.studentLevel||'';
+  discoverable=!!s.discoverable;
 }
 
 /* =============================================
@@ -1137,6 +1258,7 @@ let weeklyChecklist=[],dailyChecklist=[],dayReminders={};
 let practiceQuizHistory={}; // "{subjectKey}-{itemId}" -> [{id,date,score,confidence,questions,userAnswers,notes}, ...]
 let schoolDayCapHours=2,nonSchoolDayCapHours=4;
 let studentLevel=''; // '' | 'sec1' | 'sec2' | 'sec3' | 'sec4-5' — filters which syllabus subjects are shown
+let discoverable=false; // opted in to being listed under Discover
 let weekStart=mondayOf(new Date());
 let viewStart=14,viewEnd=46,dayCount=7; // week view, 07:00-23:00 by default
 let lastUnscheduled=[];
@@ -3064,7 +3186,7 @@ function renderFriendSections(){
   document.querySelectorAll('.js-friends').forEach(el=>{
     const card=(fn,meta,buttons,extra='')=>`<div class="friend-card">
       <div class="friend-avatar">${tutEsc((friendName(fn)[0]||'?').toUpperCase())}</div>
-      <div class="friend-info"><div class="friend-name">${tutEsc(friendName(fn))} ${extra}</div><div class="friend-meta">${meta}</div></div>
+      <div class="friend-info"><div class="friend-name">${tutEsc(friendName(fn))} ${friendLevel(fn)?`<span class="fp-level">${friendLevel(fn)}</span>`:''} ${extra}</div><div class="friend-meta">${meta}</div></div>
       <div class="friend-actions">${buttons}</div></div>`;
     const btn=(act,fn,label,cls='')=>`<button type="button" class="friend-view-btn ${cls}" data-act="${act}" data-user="${tutEsc(fn)}">${label}</button>`;
     let html='';
@@ -3142,7 +3264,7 @@ async function openFriendModal(username){
   let html=`<div class="modal-handle"></div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
       <div class="friend-avatar" style="width:44px;height:44px;font-size:20px;">${tutEsc((fu?fu.displayName||username:username)[0].toUpperCase())}</div>
-      <div><div style="font-size:18px;font-weight:700;">${tutEsc(fu?fu.displayName||username:username)}</div><div style="color:var(--ink-soft);font-size:12.5px;">@${tutEsc(username)}</div></div>
+      <div><div style="font-size:18px;font-weight:700;">${tutEsc(fu?fu.displayName||username:username)}</div><div style="color:var(--ink-soft);font-size:12.5px;">@${tutEsc(username)}${friendLevel(username)?' · '+friendLevel(username):''}</div></div>
     </div>`;
   const todayArr=fS[todayK]||[];
   const wS=dateKey(mondayOf(new Date()));
@@ -3453,11 +3575,18 @@ function buildTextFromGQs(guidingQuestions){
  * Returns: [{ id, topicName, topicIndex, gqIndex, name, durationMin, difficulty, keyTopics, text }]
  */
 const STUDENT_LEVELS = [
-  {key:'sec1',  label:'Secondary 1'},
-  {key:'sec2',  label:'Secondary 2'},
-  {key:'sec3',  label:'Secondary 3'},
-  {key:'sec4-5',label:'Secondary 4/5'},
+  {key:'sec1', label:'Secondary 1', short:'Sec 1'},
+  {key:'sec2', label:'Secondary 2', short:'Sec 2'},
+  {key:'sec3', label:'Secondary 3', short:'Sec 3'},
+  {key:'sec4', label:'Secondary 4', short:'Sec 4'},
+  {key:'sec5', label:'Secondary 5', short:'Sec 5'},
 ];
+// Short name for any stored level; unknown values (including other users' data) show nothing.
+function levelShort(k){const l=STUDENT_LEVELS.find(x=>x.key===k);return l?l.short:k==='sec4-5'?'Sec 4/5':'';}
+function levelOptions(cur){
+  return `<option value="">Choose your level…</option>`+STUDENT_LEVELS.map(l=>`<option value="${l.key}"${cur===l.key||(cur==='sec4-5'&&l.key==='sec4')?' selected':''}>${l.label}</option>`).join('');
+}
+const DISCOVER_LABEL='Let other students find me in Discover. They will see my name, username and level.';
 
 /** Returns [key, entry] pairs from SYLLABUS_LIBRARY matching the student's configured
  *  level. If no level is set yet (studentLevel===''), everything is shown — so users who
@@ -3465,7 +3594,8 @@ const STUDENT_LEVELS = [
 function syllabusForCurrentLevel(){
   const all = Object.entries(SYLLABUS_LIBRARY);
   if(!studentLevel) return all;
-  return all.filter(([key,entry]) => !entry.levels || entry.levels.includes(studentLevel));
+  const lv = studentLevel==='sec4'||studentLevel==='sec5' ? 'sec4-5' : studentLevel; // syllabuses cover Sec 4 and 5 together
+  return all.filter(([key,entry]) => !entry.levels || entry.levels.includes(lv));
 }
 
 function flattenSyllabusToPickerItems(entry){
@@ -4480,7 +4610,7 @@ function openSettingsModal(){
 
   openModal(`
     <h3 style="margin-bottom:4px;">Settings</h3>
-    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:16px;">${STUDY_AI_ENABLED?'Study caps and AI configuration.':'Your study hours.'}</div>
+    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:16px;">${STUDY_AI_ENABLED?'Your level, study caps and AI configuration.':'Your level and study hours.'}</div>
 
     <div style="display:${STUDY_AI_ENABLED?'block':'none'};">
 
@@ -4526,19 +4656,10 @@ function openSettingsModal(){
       </div>
     </div>
 
-    <div style="background:var(--mint-soft);border-radius:12px;padding:14px 16px;margin-bottom:18px;">
-      <div style="font-size:12px;font-weight:800;color:var(--mint-text);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">🎓 Your Level</div>
-      <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:10px;">
-        Narrows the Syllabus Library and practice quizzes to subjects for your level.
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        ${STUDENT_LEVELS.map(l=>`
-          <button class="level-btn ${studentLevel===l.key?'active':''}" data-level="${l.key}" style="border:1.5px solid var(--line);background:var(--card);border-radius:9px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;text-align:center;">${l.label}</button>
-        `).join('')}
-      </div>
     </div>
 
-    </div>
+    <div class="field"><label for="setLevel">🎓 Your level</label><select id="setLevel">${levelOptions(studentLevel)}</select></div>
+    <label class="check-row"><input type="checkbox" id="setDiscover" ${discoverable?'checked':''}><span>${DISCOVER_LABEL}</span></label>
 
     <div style="font-size:12px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;">📅 Ideal daily study hours</div>
     <div style="font-size:12px;color:var(--ink-soft);margin:-4px 0 10px;line-height:1.45;">Stackle aims to keep each day within these hours. If a deadline is close, it will add more study time so everything is done <b>before</b> the deadline.</div>
@@ -4552,21 +4673,12 @@ function openSettingsModal(){
       <button class="btn btn-ghost"  id="mClose">Cancel</button>
     </div>`);
 
-  let selectedLevel = studentLevel;
-  document.querySelectorAll('.level-btn').forEach(btn=>{
-    btn.onclick=()=>{
-      selectedLevel = (selectedLevel===btn.dataset.level) ? '' : btn.dataset.level; // click again to clear
-      document.querySelectorAll('.level-btn').forEach(b=>b.classList.toggle('active', b.dataset.level===selectedLevel));
-    };
-  });
-
   // inline style for the provider toggle buttons (scoped once, harmless if repeated)
   if(!document.getElementById('provBtnStyle')){
     const s=document.createElement('style');
     s.id='provBtnStyle';
     s.textContent=`.prov-btn{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;color:var(--ink);}
-      .prov-btn.active{border-color:var(--lav);background:var(--card);box-shadow:0 0 0 2px var(--lav-soft);}
-      .level-btn.active{border-color:var(--mint);background:var(--mint-soft);color:var(--mint-text);box-shadow:0 0 0 2px rgba(63,191,147,0.25);}`;
+      .prov-btn.active{border-color:var(--lav);background:var(--card);box-shadow:0 0 0 2px var(--lav-soft);}`;
     document.head.appendChild(s);
   }
 
@@ -4594,7 +4706,9 @@ function openSettingsModal(){
     saveGeminiKey(document.getElementById('setGeminiKey').value);
     schoolDayCapHours    = Math.max(0.5,Number(document.getElementById('setSchool').value)||2);
     nonSchoolDayCapHours = Math.max(0.5,Number(document.getElementById('setNonSchool').value)||4);
-    studentLevel = selectedLevel;
+    const newLevel=document.getElementById('setLevel').value,listMe=document.getElementById('setDiscover').checked;
+    if(listMe&&!newLevel){showToast('Choose your level to be listed in Discover.');return;}
+    setStudentProfile(newLevel||studentLevel,listMe);
     saveCurrentData();
     runScheduler(); closeModal(); refreshQuizHistoryView(); showToast('Settings saved!');
   };
@@ -5108,6 +5222,7 @@ function tutSaveHours(){
 }
 function tutorialAfterModal(){if(tutorialActive())renderTutorial();}
 function tutGo(n){
+  if(ud.tutorialStep===0&&n===1)shareProfile(); // level and Discover choice from the welcome card
   ud.tutorialStep=n;
   if(n>=1&&n<=3){ // keep the calendar visible behind the coach card
     if(isDesktop())switchDesktopTab('cal');else switchTab('cal');
@@ -5121,8 +5236,9 @@ function tutFinish(){
   showToast('🎉 Setup complete — your plan is ready!');
 }
 function tutSkip(){
+  if(!studentLevel){showToast('Choose your level first.');return;}
   if(!confirm('Skip the guided setup? You can replay it any time from ⚙️ Settings.'))return;
-  ud.tutorialDone=true;ud.tutorialStep=0;saveCurrentData();tutorialHide();
+  ud.tutorialDone=true;ud.tutorialStep=0;saveCurrentData();tutorialHide();shareProfile();
 }
 function renderTutorial(){
   if(!tutorialActive()){tutorialHide();return;}
@@ -5157,6 +5273,7 @@ function renderTutorial(){
   }
   let host=document.getElementById('tutHost');
   if(!host){host=document.createElement('div');host.id='tutHost';document.body.appendChild(host);}
+  if(!studentLevel&&ud.tutorialStep>0)ud.tutorialStep=0; // the level is asked on the welcome card and is required
   const s=ud.tutorialStep||0,centered=(s===0||s===4);
   const dots=[1,2,3].map(i=>`<i class="${s>=i?'on':''}${s===i?' cur':''}"></i>`).join('');
   const name=tutEsc(currentUser.displayName||currentUser.username);
@@ -5166,7 +5283,9 @@ function renderTutorial(){
       <h3>Welcome to Stackle, ${name}!</h3>
       <p>Let's set up your planner in 3 quick steps so Stackle can build a study schedule around your life:</p>
       <p style="text-align:left;margin:0 auto 14px;max-width:290px;color:var(--ink);"><b>1.</b> Your fixed schedule (sleep, school, CCA…)<br><b>2.</b> Your ideal study time each day<br><b>3.</b> Your tasks &amp; exams</p>
-      <button class="tut-primary" data-act="next" style="width:100%;">Let's go →</button>
+      <div class="field" style="text-align:left;"><label for="tutLevel">First, what level are you in?</label><select id="tutLevel">${levelOptions(studentLevel)}</select></div>
+      <label class="check-row"><input type="checkbox" id="tutDiscover" ${discoverable?'checked':''}><span>${DISCOVER_LABEL}</span></label>
+      <button class="tut-primary" data-act="next" style="width:100%;" ${studentLevel?'':'disabled'}>Let's go →</button>
       <div><button class="tut-ghost" data-act="skip">Skip setup</button></div>`;
   }else if(s===1){
     const have=fixedSchedules.map(f=>f.name.toLowerCase());
@@ -5208,6 +5327,11 @@ function renderTutorial(){
   }
   host.innerHTML=(centered?'<div class="tut-dim"></div>':'')+`<div class="tut-card${centered?' center':''}">${inner}</div>`;
   host.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>openEditFSModal(null,TUT_PRESETS[b.dataset.preset].p));
+  const lvSel=host.querySelector('#tutLevel'),disc=host.querySelector('#tutDiscover');
+  if(lvSel){
+    const keep=()=>{studentLevel=lvSel.value;discoverable=disc.checked;saveCurrentData();host.querySelector('[data-act="next"]').disabled=!studentLevel;};
+    lvSel.onchange=keep;disc.onchange=keep;
+  }
   host.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.act;
     if(s===2)tutSaveHours();
