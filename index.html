@@ -761,7 +761,7 @@ function emptyUserData(){
     variableTasks:[],fixedSchedules:[],assignments:[],completedSlotsArr:[],stickers:{},
     weeklyChecklist:[],dailyChecklist:[],notes:'',dayReminders:{},
     practiceQuizHistory:{},
-    settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:'',discoverable:false},
+    settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:'',discoverable:true}, // new students are listed in Discover unless they untick it at setup
     tutorialDone:false,tutorialStep:0, // false => show the first-time guided setup. Older accounts have no flag, so they skip it.
   };
 }
@@ -1038,6 +1038,7 @@ async function publishProfile(){
   const me=currentUser.username,base={uid:currentUser.uid,displayName:currentUser.displayName,level:studentLevel};
   try{
     await profileRef(me).set(base);
+    if(ud.tutorialDone===false&&!ud.tutorialStep)return true; // still on the welcome card: listing waits until they continue
     const entry=fbDb.collection('directory').doc(me);
     if(discoverable&&studentLevel)await entry.set({...base,displayName:String(base.displayName).slice(0,40)});
     else await entry.delete();
@@ -1178,7 +1179,7 @@ function discoverHtml(){
 function openListingModal(){
   openModal(`<div class="modal-handle"></div><h3>Your Discover listing</h3>
     <div class="field"><label for="lsLevel">Your level</label><select id="lsLevel">${levelOptions(studentLevel)}</select></div>
-    <label class="check-row"><input type="checkbox" id="lsShow" ${discoverable?'checked':''}><span>${DISCOVER_LABEL}</span></label>
+    <label class="check-row"><input type="checkbox" id="lsShow" checked><span>${DISCOVER_LABEL}</span></label>
     <div style="font-size:12px;color:var(--ink-faint);margin-bottom:12px;">Anyone signed in to Stackle can see the list. Your stickers and focus status stay visible to accepted friends only.</div>
     <div class="modal-actions"><button class="btn btn-accent" id="lsSave">Save</button><button class="btn btn-ghost" id="mClose">Cancel</button></div>`);
   document.getElementById('lsSave').onclick=()=>{
@@ -1258,7 +1259,7 @@ let weeklyChecklist=[],dailyChecklist=[],dayReminders={};
 let practiceQuizHistory={}; // "{subjectKey}-{itemId}" -> [{id,date,score,confidence,questions,userAnswers,notes}, ...]
 let schoolDayCapHours=2,nonSchoolDayCapHours=4;
 let studentLevel=''; // '' | 'sec1' | 'sec2' | 'sec3' | 'sec4-5' — filters which syllabus subjects are shown
-let discoverable=false; // opted in to being listed under Discover
+let discoverable=false; // listed under Discover. On by default for new accounts; accounts without the setting stay hidden
 let weekStart=mondayOf(new Date());
 let viewStart=14,viewEnd=46,dayCount=7; // week view, 07:00-23:00 by default
 let lastUnscheduled=[];
@@ -3586,7 +3587,7 @@ function levelShort(k){const l=STUDENT_LEVELS.find(x=>x.key===k);return l?l.shor
 function levelOptions(cur){
   return `<option value="">Choose your level…</option>`+STUDENT_LEVELS.map(l=>`<option value="${l.key}"${cur===l.key||(cur==='sec4-5'&&l.key==='sec4')?' selected':''}>${l.label}</option>`).join('');
 }
-const DISCOVER_LABEL='Let other students find me in Discover. They will see my name, username and level.';
+const DISCOVER_LABEL='Let other students find me in Discover. They will see my name, username and level. Untick to stay hidden.';
 
 /** Returns [key, entry] pairs from SYLLABUS_LIBRARY matching the student's configured
  *  level. If no level is set yet (studentLevel===''), everything is shown — so users who
@@ -5222,8 +5223,9 @@ function tutSaveHours(){
 }
 function tutorialAfterModal(){if(tutorialActive())renderTutorial();}
 function tutGo(n){
-  if(ud.tutorialStep===0&&n===1)shareProfile(); // level and Discover choice from the welcome card
+  const leftWelcome=!ud.tutorialStep&&n===1;
   ud.tutorialStep=n;
+  if(leftWelcome)shareProfile(); // level and Discover choice from the welcome card
   if(n>=1&&n<=3){ // keep the calendar visible behind the coach card
     if(isDesktop())switchDesktopTab('cal');else switchTab('cal');
   }
