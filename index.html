@@ -219,6 +219,14 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .sticker-item.ultra{box-shadow:0 0 0 2px var(--lav);}
 .empty-stickers{text-align:center;padding:30px 20px;color:var(--ink-faint);font-size:13.5px;}
 .friends-section{margin-top:4px;}
+/* friends panel (bottom right of the home page) with a green dot while a friend is in a focus session */
+.focus-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ECC71;box-shadow:0 0 0 3px rgba(46,204,113,.22);flex-shrink:0;}
+.fp-row{display:flex;align-items:center;gap:8px;width:100%;border:none;background:transparent;color:var(--ink);padding:5px 0;font-size:13px;font-weight:600;text-align:left;}
+.fp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fp-state{margin-left:auto;font-size:11px;font-weight:600;color:var(--ink-faint);white-space:nowrap;padding-left:8px;}
+#dsbFriends{margin-top:auto;border-bottom:none;padding-bottom:0;padding-top:12px;border-top:1px solid var(--line);}
+#friendsFloat{position:absolute;right:10px;bottom:44px;z-index:9;max-width:190px;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 11px;box-shadow:var(--sh);}
+#friendsFloat .fp-row{font-size:12px;padding:3px 0;}
 .friend-card{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);}
 .friend-card:last-child{border-bottom:none;}
 .friend-avatar{width:36px;height:36px;border-radius:50%;
@@ -522,6 +530,10 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
           <div class="dsb-title" style="color:var(--coral);">⚠️ Couldn't schedule</div>
           <div id="dsbUnscheduledList" style="font-size:12.5px;color:var(--ink-soft);"></div>
         </div>
+        <div class="dsb-section" id="dsbFriends">
+          <div class="dsb-title">Friends</div>
+          <div id="dsbFriendsList"></div>
+        </div>
       </div>
 
       <!-- Desktop content panel for Tasks / Schedule / Me tabs -->
@@ -557,6 +569,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
       <div class="week-wrap" id="weekWrap">
         <div class="week-grid" id="weekGrid"></div>
       </div>
+      <div id="friendsFloat" style="display:none;"></div>
       <div class="cal-legend">
         <span><i class="swatch" style="background:var(--grey-soft);border:1px solid var(--grey)"></i>Sleep/School</span>
         <span><i class="swatch" style="background:var(--blue-soft);border:1px solid #4D8DEE"></i>Fixed</span>
@@ -644,14 +657,20 @@ function dateKey(d){const x=startOfDay(d);return x.getFullYear()+'-'+String(x.ge
 function parseDate(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);}
 function mondayOf(d){const x=startOfDay(d);const dow=(x.getDay()+6)%7;return addDays(x,-dow);}
 function slotLabel(i){return String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00');}
-// <select> of half-hour times (the calendar's resolution). An existing off-grid value is kept as an extra option.
-function timeSelect(id,value){
-  const opts=Array.from({length:48},(_,i)=>slotLabel(i));
-  if(value&&!opts.includes(value)){opts.push(value);opts.sort();}
-  return `<select id="${id}">${opts.map(v=>`<option${v===value?' selected':''}>${v}</option>`).join('')}</select>`;
-}
 function timeToSlot(t){const[h,m]=t.split(':').map(Number);return h*2+(m>=30?1:0);}
 function timeToMin(t){const[h,m]=t.split(':').map(Number);return h*60+m;}
+// Times can be typed to the minute. A block keeps its half-hour slot (startSlot) plus a 0–29 minute offset (off);
+// the scheduler treats every half-hour slot a block or fixed event touches as busy.
+const minLabel=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+const blockStartMin=a=>a.startSlot*30+(a.off||0);
+const blockEndMin=a=>blockStartMin(a)+a.len*30;
+const blockRange=a=>minLabel(blockStartMin(a))+'–'+minLabel(blockEndMin(a));
+const slotAfter=min=>Math.ceil(min/30); // first slot that is free again after a given minute
+// Exact start/end minutes of a drawn piece (run of slots) of a fixed event.
+function fixedRunMin(fs,slot,len){
+  const sm=timeToMin(fs.start),em=timeToMin(fs.end),last=slot+len;
+  return{s:slot===Math.floor(sm/30)?sm:slot*30,e:em%30&&last>=Math.floor(em/30)&&last<=slotAfter(em)?em:last*30};
+}
 function slotToTime(s){s=((s%48)+48)%48;return String(Math.floor(s/2)).padStart(2,'0')+':'+(s%2?'30':'00');}
 function dayIdx(dateStr){return(parseDate(dateStr).getDay()+6)%7;}
 function fmtShort(d){return d.toLocaleDateString('en-SG',{day:'numeric',month:'short'});}
@@ -711,7 +730,7 @@ function emptyUserData(){
     variableTasks:[],fixedSchedules:[],assignments:[],completedSlotsArr:[],stickers:{},
     weeklyChecklist:[],dailyChecklist:[],notes:'',dayReminders:{},friends:[],
     practiceQuizHistory:{},
-    settings:{schoolDayCapHours:4,nonSchoolDayCapHours:6,studentLevel:''},
+    settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:''},
     tutorialDone:false,tutorialStep:0, // false => show the first-time guided setup. Older accounts have no flag, so they skip it.
   };
 }
@@ -778,6 +797,7 @@ async function signupUser(username,password,displayName){
   return loginUser(username,password);
 }
 async function logoutUser(){
+  stopBeat();clearInterval(friendsTimer);Object.values(friendWatchers).forEach(off=>off());friendWatchers={};
   if(currentUser){
     saveCurrentData();
     if(CLOUD){
@@ -922,13 +942,61 @@ function friendProfile(fn){
   const u=loadAllUsers()[fn];
   return u?{displayName:u.displayName,stickers:(u.data||{}).stickers||{}}:null;
 }
+function profileFromDoc(fn,d){
+  let st={};try{st=JSON.parse(d.stickersJson||'{}');}catch(e){}
+  return{displayName:d.displayName||fn,stickers:st,focusAt:d.focusing&&d.focusAt&&d.focusAt.toMillis?d.focusAt.toMillis():0};
+}
+
+/* ---------- focus status ("online" dot) ----------
+   While a focus session is open, a heartbeat is written to the student's public profile. A friend counts as
+   focusing if the last beat is recent, so the dot also disappears if the app is simply closed. */
+const BEAT_MS=45000,BEAT_TTL=150000;
+let beatTimer=null,friendWatchers={},friendsTimer=null;
+function publishFocus(on){
+  if(!currentUser)return;
+  if(!CLOUD){localStorage.setItem('stackle_focus_'+currentUser.username,on?String(Date.now()):'0');return;}
+  fbDb.collection('profiles').doc(currentUser.username).set({uid:currentUser.uid,focusing:on,focusAt:on?firebase.firestore.FieldValue.serverTimestamp():null},{merge:true})
+    .catch(e=>console.warn('Stackle focus status failed',e));
+}
+function startBeat(){clearInterval(beatTimer);publishFocus(true);beatTimer=setInterval(()=>publishFocus(true),BEAT_MS);}
+function stopBeat(){if(!beatTimer)return;clearInterval(beatTimer);beatTimer=null;publishFocus(false);}
+window.addEventListener('pagehide',()=>{if(beatTimer)publishFocus(false);});
+function isFocusing(fn){
+  const at=CLOUD?(profileCache[fn]&&profileCache[fn].focusAt):Number(localStorage.getItem('stackle_focus_'+fn));
+  return !!at&&Date.now()-at<BEAT_TTL;
+}
+// Live updates for each friend's profile (cloud mode); follows the current friend list.
+function syncFriendWatchers(){
+  const want=CLOUD&&currentUser?friends:[];
+  Object.keys(friendWatchers).forEach(fn=>{if(!want.includes(fn)){friendWatchers[fn]();delete friendWatchers[fn];}});
+  want.forEach(fn=>{
+    if(friendWatchers[fn])return;
+    friendWatchers[fn]=fbDb.collection('profiles').doc(fn).onSnapshot(snap=>{
+      if(snap.exists){profileCache[fn]=profileFromDoc(fn,snap.data());renderFriendsPanel();}
+    },e=>console.warn('Stackle friend status error',e));
+  });
+}
+function renderFriendsPanel(){
+  if(!currentUser)return;
+  syncFriendWatchers();
+  const list=friends.map(fn=>({fn,name:(friendProfile(fn)||{}).displayName||fn,on:isFocusing(fn)}))
+    .sort((a,b)=>(b.on-a.on)||a.name.localeCompare(b.name));
+  const row=f=>`<button type="button" class="fp-row" data-friends><span class="fp-name">${tutEsc(f.name)}</span>${f.on?'<span class="focus-dot" title="Online: in a focus session" aria-label="online, in a focus session"></span><span class="fp-state">Focusing</span>':''}</button>`;
+  const desk=document.getElementById('dsbFriendsList'),float=document.getElementById('friendsFloat');
+  if(desk)desk.innerHTML=list.length?list.map(row).join(''):'<button type="button" class="fp-row" data-friends style="color:var(--ink-faint);font-weight:500;font-size:12px;">No friends yet. Add them under 🏅 Me.</button>';
+  if(float){ // phones: a small card, only once there are friends, so the calendar stays clear
+    float.style.display=list.length?'':'none';
+    float.innerHTML=list.slice(0,3).map(row).join('')+(list.length>3?`<button type="button" class="fp-row" data-friends style="color:var(--ink-faint);">+${list.length-3} more</button>`:'');
+  }
+  document.querySelectorAll('[data-friends]').forEach(b=>b.onclick=()=>{if(isDesktop())switchDesktopTab('me');else switchTab('me');});
+}
+
 async function fetchProfile(fn){
   if(!CLOUD)return friendProfile(fn);
   try{
     const s=await fbDb.collection('profiles').doc(fn).get();
     if(!s.exists)return null;
-    const d=s.data();let st={};try{st=JSON.parse(d.stickersJson||'{}');}catch(e){}
-    return profileCache[fn]={displayName:d.displayName||fn,stickers:st};
+    return profileCache[fn]=profileFromDoc(fn,s.data());
   }catch(e){return null;}
 }
 async function refreshFriendProfiles(){
@@ -951,8 +1019,8 @@ function hydrateState(){
   friends=ud.friends||[];
   practiceQuizHistory=ud.practiceQuizHistory||{};
   const s=ud.settings||{};
-  schoolDayCapHours=s.schoolDayCapHours||4;
-  nonSchoolDayCapHours=s.nonSchoolDayCapHours||6;
+  schoolDayCapHours=s.schoolDayCapHours||2;
+  nonSchoolDayCapHours=s.nonSchoolDayCapHours||4;
   studentLevel=s.studentLevel||'';
 }
 
@@ -964,7 +1032,7 @@ let completedSlots=new Set();
 let stickers={}; // dateKey -> [{emoji,rarity}]
 let weeklyChecklist=[],dailyChecklist=[],dayReminders={},friends=[];
 let practiceQuizHistory={}; // "{subjectKey}-{itemId}" -> [{id,date,score,confidence,questions,userAnswers,notes}, ...]
-let schoolDayCapHours=4,nonSchoolDayCapHours=6;
+let schoolDayCapHours=2,nonSchoolDayCapHours=4;
 let studentLevel=''; // '' | 'sec1' | 'sec2' | 'sec3' | 'sec4-5' — filters which syllabus subjects are shown
 let weekStart=mondayOf(new Date());
 let viewStart=14,viewEnd=46,dayCount=7; // week view, 07:00-23:00 by default
@@ -980,14 +1048,14 @@ function fixedOcc(dow){
   const o=new Array(SLOTS).fill(null);
   fixedSchedules.forEach(fs=>{
     if(!fs.days.includes(dow))return;
-    const s=timeToSlot(fs.start),e=timeToSlot(fs.end);
-    if(e>s){for(let i=s;i<e;i++)o[i]=fs;}
+    const s=timeToSlot(fs.start),e=slotAfter(timeToMin(fs.end));
+    if(timeToMin(fs.end)>timeToMin(fs.start)){for(let i=s;i<e;i++)o[i]=fs;}
     else{for(let i=s;i<SLOTS;i++)o[i]=fs;for(let i=0;i<e;i++)o[i]=fs;}
   });return o;
 }
 function gridForDate(ds,asgn){
   const dow=dayIdx(ds),fx=fixedOcc(dow),tx=new Array(SLOTS).fill(null);
-  asgn.filter(a=>a.date===ds).forEach(a=>{for(let i=a.startSlot;i<a.startSlot+a.len;i++)tx[i]=a;});
+  asgn.filter(a=>a.date===ds).forEach(a=>{for(let i=a.startSlot;i<Math.min(SLOTS,slotAfter(blockEndMin(a)));i++)tx[i]=a;});
   return{fx,tx};
 }
 function dayLoad(tx){let c=0;for(let i=0;i<tx.length;i++)if(tx[i])c++;return c;}
@@ -996,8 +1064,8 @@ function schoolFloor(ds){
   fixedSchedules.forEach(fs=>{
     if(!fs.days.includes(dow))return;
     if(!fs.name.toLowerCase().includes('school'))return;
-    const s=timeToSlot(fs.start),e=timeToSlot(fs.end);
-    f=Math.max(f,(e>s?e:SLOTS)+SCH_BUF);
+    const e=timeToMin(fs.end);
+    f=Math.max(f,(e>timeToMin(fs.start)?slotAfter(e):SLOTS)+SCH_BUF);
   });return f;
 }
 
@@ -1063,8 +1131,8 @@ function splitBlocks(tot,ses){
 // Tasks with a start time try that time of day first (before the due date, then anywhere), then use the normal cascade.
 function placeAtPreferred(task,asgn,len,from,end,extra){
   if(task.type==='exam'||!task.startTime||!extra||extra.phase!=='task')return null;
-  const ps=timeToSlot(task.startTime);
-  if(ps+len>SLOTS)return null;
+  const ps=timeToSlot(task.startTime),off=timeToMin(task.startTime)%30,need=len+(off?1:0);
+  if(ps+need>SLOTS)return null;
   const now=new Date(),todayK=dateKey(now),nowS=now.getHours()*2+(now.getMinutes()>=30?1:0);
   const due=parseDate(task.dueDate);
   for(const lim of [due<end?due:end,end]){
@@ -1074,9 +1142,9 @@ function placeAtPreferred(task,asgn,len,from,end,extra){
         const ds=dateKey(cur);
         if(!(ds===todayK&&ps<nowS+NOW_BUF)){
           const{fx,tx}=gridForDate(ds,asgn);
-          let ok=true;for(let k=0;k<len;k++){if(!isFree(fx,tx,ps+k)){ok=false;break;}}
+          let ok=true;for(let k=0;k<need;k++){if(!isFree(fx,tx,ps+k)){ok=false;break;}}
           const capS=(schoolFloor(ds)>0?schoolDayCapHours:nonSchoolDayCapHours)*2;
-          if(ok&&(!useCap||dayLoad(tx)+len<=capS)){asgn.push(Object.assign({id:uid(),taskId:task.id,date:ds,startSlot:ps,len},extra));return cur;}
+          if(ok&&(!useCap||dayLoad(tx)+len<=capS)){asgn.push(Object.assign({id:uid(),taskId:task.id,date:ds,startSlot:ps,len},off?{off}:{},extra));return cur;}
         }
         cur=addDays(cur,1);
       }
@@ -1221,7 +1289,7 @@ function blocksToKeep(old){
       if(i<0)return false; // that chapter was deleted
       a.sessionIndex=i;
     }
-    const ended=a.date<todayK||(a.date===todayK&&(a.startSlot+a.len)*30<=nowMin);
+    const ended=a.date<todayK||(a.date===todayK&&blockEndMin(a)<=nowMin);
     if(ended&&!done)return false;    // hand-timed but missed: plan that study again
     if(ended&&done<a.len)a.len=done; // units are always completed in order, so the finished ones are 0..done-1
     a.overdue=a.date>t.dueDate;
@@ -1542,8 +1610,8 @@ function renderWeek(){
 // items: [{start,end,ref}]. Returns a Map keyed by `ref` (the fs object or assignment object).
 function computeDayLayout(fixedRuns, dayAssignments){
   const items=[
-    ...fixedRuns.map(r=>({start:r.start,end:r.start+r.len,ref:r.ref})),
-    ...dayAssignments.map(a=>({start:a.startSlot,end:a.startSlot+a.len,ref:a})),
+    ...fixedRuns.map(r=>{const m=fixedRunMin(r.ref,r.start,r.len);return{start:m.s/30,end:m.e/30,ref:r.ref};}),
+    ...dayAssignments.map(a=>({start:blockStartMin(a)/30,end:blockEndMin(a)/30,ref:a})),
   ];
   items.sort((a,b)=>a.start-b.start||a.end-b.end);
 
@@ -1736,12 +1804,13 @@ function clipBlock(slot,len){const vS=Math.max(slot,viewStart),vE=Math.min(slot+
 // Sleep and School stay grey; every other fixed schedule is blue.
 const fixedIsGrey=name=>/sleep|school/i.test(name||'');
 function makeFixedBlock(fs,slot,len,ds,layout){
-  const{top,h,ok}=clipBlock(slot,len);if(!ok)return null;
+  const m=fixedRunMin(fs,slot,len),range=minLabel(m.s)+'–'+minLabel(m.e);
+  const{top,h,ok}=clipBlock(m.s/30,(m.e-m.s)/30);if(!ok)return null;
   const el=document.createElement('div');el.className='block fixed'+(fixedIsGrey(fs.name)?'':' blue');
   el.style.top=top+'px';el.style.height=h+'px';el.draggable=true;
   applyOverlapPosition(el,layout);
-  el.title=fs.name+' '+slotLabel(slot)+'–'+slotLabel(slot+len);
-  el.innerHTML=`<span class="bname">${fs.name}</span><span class="btime">${slotLabel(slot)}–${slotLabel(slot+len)}</span>`;
+  el.title=fs.name+' '+range;
+  el.innerHTML=`<span class="bname">${fs.name}</span><span class="btime">${range}</span>`;
   el.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',JSON.stringify({kind:'fixed',id:fs.id,fromDay:dayIdx(ds),len,grabOffset:e.offsetY}));el.classList.add('dragging');});
   el.addEventListener('dragend',()=>el.classList.remove('dragging'));
   el.addEventListener('click',e=>{e.stopPropagation();openFixedDetail(fs,slot,len);});
@@ -1759,7 +1828,7 @@ function applyOverlapPosition(el,layout){
 function makeTaskBlock(a,layout){
   const t=variableTasks.find(x=>x.id===a.taskId);
   if(!t)return null;
-  const{top,h,ok}=clipBlock(a.startSlot,a.len);if(!ok)return null;
+  const{top,h,ok}=clipBlock(blockStartMin(a)/30,a.len);if(!ok)return null;
   const doneC=countDone(a),isDone=doneC===a.len;
   const el=document.createElement('div');
   el.className='block task'+(isDone?' done':'')+(a.overdue?' overdue':'')+(a.phase==='study-late'?' overdue':'');
@@ -1770,7 +1839,7 @@ function makeTaskBlock(a,layout){
   // Exam blocks: line 1 = "Study for X", line 2 = "Deep Study: Chapter" etc.
   // Task blocks: line 1 = task name, line 2 = time range
   const line1 = (t.type==='exam') ? 'Study for '+t.name : t.name;
-  el.innerHTML=`<span class="bname">${line1}</span>`+(ph?`<span class="bphase">${ph}</span>`:`<span class="btime">${slotLabel(a.startSlot)}–${slotLabel(a.startSlot+a.len)}</span>`)+`<div class="resize-handle" title="Drag to extend this block"></div>`;
+  el.innerHTML=`<span class="bname">${line1}</span>`+(ph?`<span class="bphase">${ph}</span>`:`<span class="btime">${blockRange(a)}</span>`)+`<div class="resize-handle" title="Drag to extend this block"></div>`;
   el.title='Study for '+t.name+(ph?' — '+ph:'')+(isDone?' ✓':'');
   el.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',JSON.stringify({kind:'task',id:a.id,grabOffset:e.offsetY}));el.classList.add('dragging');});
   el.addEventListener('dragend',()=>el.classList.remove('dragging'));
@@ -1787,7 +1856,7 @@ function makeTaskBlock(a,layout){
     let newLen=startLen;
     function onMove(mv){
       const deltaSlots=Math.round((mv.clientY-startY)/ROWH);
-      newLen=Math.max(1,Math.min(startLen+deltaSlots,SLOTS-a.startSlot));
+      newLen=Math.max(1,Math.min(startLen+deltaSlots,Math.floor((1440-blockStartMin(a))/30)));
       el.style.height=(newLen*ROWH-2)+'px';
     }
     function onUp(){
@@ -1816,9 +1885,9 @@ function handleDrop(pl,ds,col,e){
     let slot=viewStart+Math.round((y-grab)/ROWH);slot=Math.max(0,Math.min(SLOTS-a.len,slot));
     // Manual placement is allowed to overlap other blocks (like Outlook/Google Calendar) —
     // overlapping blocks are rendered side-by-side rather than being blocked outright.
-    if(a.date!==ds||a.startSlot!==slot){a.date=ds;a.startSlot=slot;a.manual=true;}
+    if(a.date!==ds||slot!==Math.round(blockStartMin(a)/30)){a.date=ds;a.startSlot=slot;delete a.off;a.manual=true;} // dragging snaps to the half hour
     const due=variableTasks.find(t=>t.id===a.taskId);a.overdue=due?(parseDate(ds)>parseDate(due.dueDate)):false;
-    saveCurrentData();renderWeek();showToast('Moved to '+fmtShort(parseDate(ds))+' at '+slotLabel(slot));
+    saveCurrentData();renderWeek();showToast('Moved to '+fmtShort(parseDate(ds))+' at '+minLabel(blockStartMin(a)));
   }else if(pl.kind==='fixed'){
     const fs=fixedSchedules.find(x=>x.id===pl.id);if(!fs)return;
     const len=pl.len;
@@ -1830,9 +1899,13 @@ function handleDrop(pl,ds,col,e){
     let fs2=slot;
     if(!ok){fs2=-1;for(let i=0;i<=SLOTS-len;i++){let f=true;for(let k=0;k<len;k++){if(occ[i+k]||tx[i+k]){f=false;break;}}if(f){fs2=i;break;}}}
     if(fs2===-1){showToast('No free space.');return;}
-    if(fs.days.length<=1){fs.days=[nd];fs.start=slotToTime(fs2);fs.end=slotToTime(fs2+len);}
-    else{fs.days=fs.days.filter(d=>d!==pl.fromDay);fixedSchedules.push({id:uid(),name:fs.name,days:[nd],start:slotToTime(fs2),end:slotToTime(fs2+len)});}
-    renderWeek();showToast(fs.name+' moved to '+DAY_NAMES[nd]+' '+slotToTime(fs2));
+    // a dragged event lands on the half hour grid but keeps its minutes (e.g. :33) and exact length
+    const sm=timeToMin(fs.start),dur=(timeToMin(fs.end)-sm+1440)%1440,whole=len===slotAfter(sm%30+dur);
+    if(nd===pl.fromDay&&fs2===Math.floor(sm/30))return;
+    const ns=whole?fs2*30+sm%30:fs2*30,start=minLabel(ns),end=minLabel(ns+(whole?dur:len*30));
+    if(fs.days.length<=1){fs.days=[nd];fs.start=start;fs.end=end;}
+    else{fs.days=fs.days.filter(d=>d!==pl.fromDay);fixedSchedules.push({id:uid(),name:fs.name,days:[nd],start,end});}
+    renderWeek();showToast(fs.name+' moved to '+DAY_NAMES[nd]+' '+start);
   }
 }
 
@@ -1843,13 +1916,13 @@ function openBlockSheet(a){
   const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return;
   const now=new Date(),blockDate=parseDate(a.date);
   const isToday=dateKey(now)===a.date;
-  const sMin=a.startSlot*30,eMin=(a.startSlot+a.len)*30;
+  const sMin=blockStartMin(a),eMin=blockEndMin(a);
   const nowMin=now.getHours()*60+now.getMinutes();
   const isNow=isToday&&nowMin>=sMin&&nowMin<eMin;
   const isPast=blockDate<startOfDay(now)||(isToday&&nowMin>=eMin);
   const done=countDone(a),allDone=done===a.len;
   const ph=blockPhaseLabel(a,t);
-  const timeR=slotLabel(a.startSlot)+'–'+slotLabel(a.startSlot+a.len);
+  const timeR=blockRange(a);
   const isExam=t.type==='exam';
 
   let body=`
@@ -1949,7 +2022,7 @@ function openEditBlockModal(a){
     <div class="field"><label>Title</label><input id="ebTitle" value="${(t.name||'').replace(/"/g,'&quot;')}"></div>
     <div class="inline-row">
       <div class="field"><label>Date</label><input id="ebDate" type="date" value="${a.date}"></div>
-      <div class="field"><label>Start time</label>${timeSelect('ebStart',slotToTime(a.startSlot))}</div>
+      <div class="field"><label>Start time</label><input id="ebStart" type="time" value="${minLabel(blockStartMin(a))}"></div>
     </div>
     <div class="field"><label>Duration (minutes, multiples of 30)</label><input id="ebDur" type="number" min="30" step="30" value="${a.len*30}"></div>
     <div class="field"><label>Remarks / extra info</label><textarea id="ebRemarks" rows="3" style="resize:vertical;" placeholder="e.g. bring calculator, focus on diagrams…">${(a.remarks||'').replace(/</g,'&lt;')}</textarea></div>
@@ -1963,8 +2036,9 @@ function openEditBlockModal(a){
     const newStart=document.getElementById('ebStart').value;
     const newDur=Math.max(30,Math.round((Number(document.getElementById('ebDur').value)||30)/30)*30);
     const newLen=newDur/30;
-    const newSlot=timeToSlot(newStart);
-    if(newSlot+newLen>SLOTS){showToast('That start time + duration runs past midnight.');return;}
+    if(!newStart){showToast('Enter a start time.');return;}
+    const startMin=timeToMin(newStart),newSlot=Math.floor(startMin/30),newOff=startMin%30;
+    if(startMin+newDur>1440){showToast('That start time + duration runs past midnight.');return;}
     // Manual edits are allowed to overlap other blocks (like drag-and-drop and quick-add) —
     // overlapping blocks render side-by-side on the calendar rather than being blocked.
     if(!newDate){showToast('Pick a date.');return;}
@@ -1972,8 +2046,8 @@ function openEditBlockModal(a){
     const blk=assignments.find(x=>x.id===a.id),task=blk&&variableTasks.find(x=>x.id===blk.taskId);
     if(!task){closeModal();renderWeek();showToast('This block no longer exists.');return;}
     if(newTitle)task.name=newTitle;
-    if(blk.date!==newDate||blk.startSlot!==newSlot||blk.len!==newLen){
-      blk.date=newDate;blk.startSlot=newSlot;blk.len=newLen;blk.manual=true; // keep this time when the schedule is rebuilt
+    if(blk.date!==newDate||blockStartMin(blk)!==startMin||blk.len!==newLen){
+      blk.date=newDate;blk.startSlot=newSlot;blk.off=newOff;blk.len=newLen;blk.manual=true; // keep this time when the schedule is rebuilt
     }
     blk.remarks=document.getElementById('ebRemarks').value.trim();
     blk.overdue=parseDate(newDate)>parseDate(task.dueDate);
@@ -1986,7 +2060,7 @@ function openFixedDetail(fs,slot,len){
   const days=fs.days.map(d=>DAY_NAMES[d]).join(', ');
   openModal(`
     <div style="font-size:18px;font-weight:800;margin-bottom:6px;">${fs.name}</div>
-    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:14px;">${days} &nbsp;·&nbsp; ${slotLabel(slot)}–${slotLabel(slot+len)}</div>
+    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:14px;">${days} &nbsp;·&nbsp; ${minLabel(fixedRunMin(fs,slot,len).s)}–${minLabel(fixedRunMin(fs,slot,len).e)}</div>
     <div style="background:var(--bg);border-radius:12px;padding:14px;font-size:13.5px;color:var(--ink-soft);">
       Drag this block on the calendar to reschedule it, or edit the name, days and times below.
     </div>
@@ -2024,11 +2098,12 @@ function startFocusMode(a,t,ph){
   pomo={a,t,ph,total:remaining,done:0,phase:'focus',secs:POMO_FOCUS,endAt:0};
   const $=id=>document.getElementById(id);
   $('foTaskName').textContent=(t.type==='exam'?'Study for ':'')+t.name;
-  $('foPhase').textContent=ph||('Block · '+slotLabel(a.startSlot)+'–'+slotLabel(a.startSlot+a.len));
+  $('foPhase').textContent=ph||('Block · '+blockRange(a));
   $('foWarn').classList.remove('show');
   $('focusOverlay').classList.add('active');
   document.addEventListener('visibilitychange',onFocusBlur);
   window.addEventListener('blur',onFocusBlur);
+  startBeat();
   pomoStart('focus');
 }
 function pomoStart(phase,msg){
@@ -2112,6 +2187,7 @@ function onFocusBlur(){
   clearTimeout(onFocusBlur._t);onFocusBlur._t=setTimeout(()=>w.classList.remove('show'),4000);
 }
 function exitFocusMode(){
+  stopBeat();
   clearInterval(timerInterval);
   document.getElementById('focusOverlay').classList.remove('active');
   document.getElementById('foTimer').style.color='';
@@ -2139,7 +2215,7 @@ function checkBlockStartPrompt(){
   if(old&&Number(old.dataset.endMin)<=nowMin){hidePomoPrompt();} // the block ended while the card was up
   if(pomo||old)return;                                          // already focusing, or a card is already showing
   if(typeof tutorialActive==='function'&&tutorialActive())return;
-  const a=assignments.find(x=>x.date===todayK&&nowMin>=x.startSlot*30&&nowMin<(x.startSlot+x.len)*30&&countDone(x)<x.len&&!promptedBlocks.has(x.id));
+  const a=assignments.find(x=>x.date===todayK&&nowMin>=blockStartMin(x)&&nowMin<blockEndMin(x)&&countDone(x)<x.len&&!promptedBlocks.has(x.id));
   if(!a)return;
   const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return;
   promptedBlocks.add(a.id);
@@ -2155,13 +2231,13 @@ function checkBlockStartPrompt(){
       #pomoPrompt .pp-go{background:var(--coral);color:#fff;} #pomoPrompt .pp-no{background:var(--bg);color:var(--ink);}`;
     document.head.appendChild(st);
   }
-  const el=document.createElement('div');el.id='pomoPrompt';el.dataset.endMin=String((a.startSlot+a.len)*30);
+  const el=document.createElement('div');el.id='pomoPrompt';el.dataset.endMin=String(blockEndMin(a));
   const canAsk=('Notification' in window)&&Notification.permission==='default';
   el.innerHTML=`<div style="display:flex;align-items:center;gap:10px;">
       <div style="font-size:30px;">⏰</div>
       <div style="min-width:0;"><div style="font-size:16px;font-weight:800;">Time to study!</div>
       <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
-      <div style="font-size:12px;color:var(--ink-soft);">${ph?ph+' · ':''}${slotLabel(a.startSlot)}–${slotLabel(a.startSlot+a.len)}</div></div></div>
+      <div style="font-size:12px;color:var(--ink-soft);">${ph?ph+' · ':''}${blockRange(a)}</div></div></div>
     <div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px;line-height:1.5;">Start a <b>25-minute focus session</b>, then a 5-minute break — ${rounds} round${rounds!==1?'s':''} in this block. Earn a ⭐ sticker for every 25 minutes!</div>
     <div class="pp-row"><button class="pp-go" id="pomoPromptStart">🎯 Start focus session</button><button class="pp-no" id="pomoPromptNo">Not now</button></div>
     ${canAsk?'<button id="pomoPromptNotify" style="border:none;background:none;color:var(--lav);font-size:11.5px;font-weight:700;cursor:pointer;margin-top:8px;padding:0;">🔔 Also notify me when this tab is in the background</button>':''}`;
@@ -2172,7 +2248,7 @@ function checkBlockStartPrompt(){
   if(nb)nb.onclick=()=>{try{Notification.requestPermission().then(r=>{nb.textContent=r==='granted'?'✅ Notifications on':'Notifications blocked in your browser';});}catch(e){}};
   pomoSignal(); // chime so it is noticed
   if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'){
-    try{const n=new Notification('⏰ Time to study!',{body:title+' · '+slotLabel(a.startSlot)+'–'+slotLabel(a.startSlot+a.len)+'\nOpen Stackle to start your 25-minute focus session.',tag:'stackle-'+a.id});n.onclick=()=>{window.focus();n.close();};}catch(e){}
+    try{const n=new Notification('⏰ Time to study!',{body:title+' · '+blockRange(a)+'\nOpen Stackle to start your 25-minute focus session.',tag:'stackle-'+a.id});n.onclick=()=>{window.focus();n.close();};}catch(e){}
   }
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkBlockStartPrompt();});
@@ -2380,7 +2456,7 @@ function confirmDeleteTask(taskId,assignmentId){
   openModal(blk ? `
     <h3 style="margin-bottom:6px;">Delete this task?</h3>
     <div style="font-size:13.5px;color:var(--ink-soft);margin-bottom:16px;line-height:1.5;">
-      "<b>${t.name}</b>" has ${sameCount} scheduled block${sameCount!==1?'s':''}. Remove only this session (${fmtShort(parseDate(blk.date))}, ${slotLabel(blk.startSlot)}–${slotLabel(blk.startSlot+blk.len)}), or delete the whole task and all its blocks? This can't be undone.
+      "<b>${t.name}</b>" has ${sameCount} scheduled block${sameCount!==1?'s':''}. Remove only this session (${fmtShort(parseDate(blk.date))}, ${blockRange(blk)}), or delete the whole task and all its blocks? This can't be undone.
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="confirmDelOneBtn" style="border:1.5px solid var(--coral);color:var(--coral);">Delete just this session</button>
@@ -2488,9 +2564,8 @@ function renderScheduleSheet(body){
     });
 
     sorted.forEach(fs=>{
-      const s=timeToSlot(fs.start), e=timeToSlot(fs.end);
-      const durMin=((e>s?e-s:(SLOTS-s)+e))*30;
-      const durLabel=durMin<60?durMin+' min':(durMin/60)+'h'+(durMin%60?(durMin%60)+'m':'');
+      const durMin=(timeToMin(fs.end)-timeToMin(fs.start)+1440)%1440||1440;
+      const durLabel=durMin<60?durMin+' min':Math.floor(durMin/60)+'h'+(durMin%60?' '+(durMin%60)+'m':'');
       html+=`
         <tr style="border-bottom:1px solid var(--line);" onmouseover="this.style.background='var(--hover-bg)'" onmouseout="this.style.background=''">
           <td style="padding:11px 12px;">
@@ -2851,11 +2926,11 @@ function renderProfileSheet(body){
       const today=dateKey(new Date());const ftd=(fS[today]||[]).length;
       const prev=(fS[today]||[]).slice(0,4).map(x=>x.emoji).join('');
       html+=`<div class="friend-card">
-        <div class="friend-avatar">${(fu?fu.displayName||fn:fn)[0].toUpperCase()}</div>
-        <div class="friend-info"><div class="friend-name">${fu?fu.displayName||fn:fn}</div>
+        <div class="friend-avatar">${tutEsc((fu?fu.displayName||fn:fn)[0].toUpperCase())}</div>
+        <div class="friend-info"><div class="friend-name">${tutEsc(fu?fu.displayName||fn:fn)} ${isFocusing(fn)?'<span class="focus-dot" title="Online: in a focus session"></span>':''}</div>
         <div class="friend-meta">@${fn} · ${ftd} stickers today · ${ftot} total</div></div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
-          <div class="friend-sticker-preview">${[...prev].map(e=>`<span>${e}</span>`).join('')}</div>
+          <div class="friend-sticker-preview">${[...prev].map(e=>`<span>${tutEsc(e)}</span>`).join('')}</div>
           <button class="friend-view-btn" data-view="${fn}">View 📖</button></div></div>`;
     });
   }
@@ -2899,7 +2974,7 @@ function addFriend(username){
   fetchProfile(u).then(fp=>{
     if(!fp){showToast('No user found with username "'+u+'".');return;}
     if(friends.includes(u)){showToast((fp.displayName||u)+' is already your friend!');return;}
-    friends.push(u);saveCurrentData();renderSheet();
+    friends.push(u);saveCurrentData();renderSheet();renderFriendsPanel();
     if(isDesktop()&&document.querySelector('.dtb-tab.active')?.dataset.dtab==='me')renderProfileSheet(document.getElementById('desktopContentBody'));
     showToast('Added '+(fp.displayName||u)+' as a friend! 🎉');
   });
@@ -2910,15 +2985,15 @@ async function openFriendModal(username){
   const fS=(fu&&fu.stickers)||{};const todayK=dateKey(new Date());
   let html=`<div class="modal-handle"></div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
-      <div class="friend-avatar" style="width:44px;height:44px;font-size:20px;">${(fu?fu.displayName||username:username)[0].toUpperCase()}</div>
-      <div><div style="font-size:18px;font-weight:700;">${fu?fu.displayName||username:username}</div><div style="color:var(--ink-soft);font-size:12.5px;">@${username}</div></div>
+      <div class="friend-avatar" style="width:44px;height:44px;font-size:20px;">${tutEsc((fu?fu.displayName||username:username)[0].toUpperCase())}</div>
+      <div><div style="font-size:18px;font-weight:700;">${tutEsc(fu?fu.displayName||username:username)}</div><div style="color:var(--ink-soft);font-size:12.5px;">@${username}</div></div>
     </div>`;
   const todayArr=fS[todayK]||[];
   const wS=dateKey(mondayOf(new Date()));
   const weekArr=Object.entries(fS).filter(([k])=>k>=wS).flatMap(([,v])=>v);
   const total=Object.values(fS).reduce((s,a)=>s+a.length,0);
   html+=`<div class="stat-grid"><div class="stat-box"><span class="sv">${todayArr.length}</span><span class="sl">Today</span></div><div class="stat-box"><span class="sv">${weekArr.length}</span><span class="sl">This week</span></div><div class="stat-box"><span class="sv">${total}</span><span class="sl">All time</span></div></div>`;
-  if(todayArr.length){html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin:12px 0 8px;">Today's stickers</div><div class="sticker-grid">`;todayArr.forEach(s=>{html+=`<div class="sticker-item ${s.rarity==='ultra'?'ultra':s.rarity==='rare'?'rare':''}">${s.emoji}</div>`;});html+='</div>';}
+  if(todayArr.length){html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin:12px 0 8px;">Today's stickers</div><div class="sticker-grid">`;todayArr.forEach(s=>{html+=`<div class="sticker-item ${s.rarity==='ultra'?'ultra':s.rarity==='rare'?'rare':''}">${tutEsc(s.emoji)}</div>`;});html+='</div>';}
   else html+=`<div class="empty-stickers">No stickers today yet.</div>`;
   html+=`<div class="modal-actions"><button class="btn btn-ghost" id="mClose">Close</button></div>`;
   openModal(html);
@@ -2945,8 +3020,8 @@ function openAddTask(ds,slot){
     <h3>Quick add task</h3><div class="sub">${fmtShort(parseDate(ds))} · starting ${slotLabel(adjSlot)}</div>
     <div class="field"><label>Name</label><input id="qtName" type="text" placeholder="e.g. Read chapter 3"></div>
     <div class="inline-row">
-      <div class="field"><label>Start time</label><input id="qtStart" type="time" step="1800" value="${slotToTime(adjSlot)}"></div>
-      <div class="field"><label>End time</label><input id="qtEnd" type="time" step="1800" value="${adjSlot+1>=SLOTS?'23:59':slotToTime(adjSlot+1)}"></div>
+      <div class="field"><label>Start time</label><input id="qtStart" type="time" value="${slotToTime(adjSlot)}"></div>
+      <div class="field"><label>End time</label><input id="qtEnd" type="time" value="${adjSlot+1>=SLOTS?'23:59':slotToTime(adjSlot+1)}"></div>
     </div>
     <div class="inline-row"><div class="field"><label>Colour</label><input id="qtColor" type="color" value="${color}" style="height:42px;"></div></div>
     <div class="modal-actions">
@@ -2959,13 +3034,16 @@ function openAddTask(ds,slot){
     const stV=document.getElementById('qtStart').value,enV=document.getElementById('qtEnd').value;
     if(!stV||!enV||timeToMin(enV)<=timeToMin(stV)){showToast('End time must be after start time.');return;}
     const col=document.getElementById('qtColor').value;
-    const len=Math.max(1,Math.ceil((timeToMin(enV)-timeToMin(stV))/30));
+    const startMin=timeToMin(stV);
+    const len=Math.min(Math.ceil((timeToMin(enV)-startMin)/30),Math.floor((1440-startMin)/30)); // blocks are whole 30-min units
+    if(len<1){showToast('That block would run past midnight.');return;}
     const dMin=len*30;
-    const fs=Math.max(0,Math.min(SLOTS-len,Math.max(timeToSlot(stV),ds===todayK?nowS+NOW_BUF:0))); // placed directly — overlap with other blocks is allowed
+    const fs=Math.floor(startMin/30); // placed exactly where typed — overlap with other blocks is allowed
     const t={id:uid(),name,type:'task',dueDate:ds,durationMin:dMin,startTime:stV,endTime:enV,sessions:1,priority:variableTasks.length+1,color:col};
     variableTasks.push(t);
-    assignments.push({id:uid(),taskId:t.id,date:ds,startSlot:fs,len,sessionIndex:0,phase:'task',overdue:false});
-    saveCurrentData();closeModal();renderWeek();renderSheet();showToast('"'+name+'" added at '+slotLabel(fs));
+    const blk={id:uid(),taskId:t.id,date:ds,startSlot:fs,off:startMin%30,len,sessionIndex:0,phase:'task',overdue:false,manual:true};
+    assignments.push(blk);
+    saveCurrentData();closeModal();renderWeek();renderSheet();showToast('"'+name+'" added, '+blockRange(blk));
   };
 }
 /* ═══════════════════════════════════════════════════════════════════════
@@ -4350,10 +4428,9 @@ function openSettingsModal(){
     saveAiProvider(selectedProvider);
     saveClaudeKey(document.getElementById('setClaudeKey').value);
     saveGeminiKey(document.getElementById('setGeminiKey').value);
-    schoolDayCapHours    = Math.max(0.5,Number(document.getElementById('setSchool').value)||4);
-    nonSchoolDayCapHours = Math.max(0.5,Number(document.getElementById('setNonSchool').value)||6);
+    schoolDayCapHours    = Math.max(0.5,Number(document.getElementById('setSchool').value)||2);
+    nonSchoolDayCapHours = Math.max(0.5,Number(document.getElementById('setNonSchool').value)||4);
     studentLevel = selectedLevel;
-    tutorialNote('settings');
     saveCurrentData();
     runScheduler(); closeModal(); refreshQuizHistoryView(); showToast('Settings saved!');
   };
@@ -4365,7 +4442,7 @@ function openEditFSModal(fs,preset){
     <h3>${isNew?'Add fixed schedule':'Edit schedule'}</h3>
     <div class="field"><label>Name</label><input id="fsName" value="${f.name}"></div>
     <div class="field"><label>Days</label><div id="fsDays" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${DAY_NAMES.map((n,i)=>`<button class="daychip${f.days.includes(i)?' on':''}" data-di="${i}">${n}</button>`).join('')}</div></div>
-    <div class="inline-row"><div class="field"><label>Start</label>${timeSelect('fsStart',f.start)}</div><div class="field"><label>End</label>${timeSelect('fsEnd',f.end)}</div></div>
+    <div class="inline-row"><div class="field"><label>Start</label><input id="fsStart" type="time" value="${f.start}"></div><div class="field"><label>End</label><input id="fsEnd" type="time" value="${f.end}"></div></div>
     <div class="modal-actions">
       <button class="btn btn-primary" id="fsSave">${isNew?'Add':'Save'}</button>
       ${!isNew?`<button class="btn btn-ghost" style="color:var(--coral)" id="fsDel">Delete</button>`:''}
@@ -4380,6 +4457,7 @@ function openEditFSModal(fs,preset){
     });
   });
   document.getElementById('fsSave').onclick=()=>{
+    if(!document.getElementById('fsStart').value||!document.getElementById('fsEnd').value){showToast('Enter a start and end time.');return;}
     f.name=document.getElementById('fsName').value.trim()||'Schedule';
     f.days=[...selDays].sort();
     f.start=document.getElementById('fsStart').value;
@@ -4844,19 +4922,26 @@ if(CLOUD){
 const TUT_PRESETS=[
   {label:'😴 Sleep',  p:{name:'Sleep',   days:[0,1,2,3,4,5,6],start:'23:00',end:'07:00'}},
   {label:'🏫 School', p:{name:'School',  days:[0,1,2,3,4],    start:'08:00',end:'14:00'}},
+  {label:'⚽ CCA',    p:{name:'CCA',     days:[2],            start:'15:00',end:'17:00'}},
+  {label:'🙏 Religious activity',p:{name:'Religious activity',days:[6],start:'09:00',end:'11:00'}},
   {label:'🍽️ Dinner', p:{name:'Dinner',  days:[0,1,2,3,4,5,6],start:'19:00',end:'20:00'}},
   {label:'📚 Tuition',p:{name:'Tuition', days:[5],            start:'10:00',end:'12:00'}},
 ];
-let tut={settingsSaved:false};
 const tutEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function tutorialActive(){return !!(currentUser&&ud&&ud.tutorialDone===false);}
 function startTutorial(replay){
-  ud.tutorialDone=false;ud.tutorialStep=replay?0:(ud.tutorialStep||0);tut.settingsSaved=false;
+  ud.tutorialDone=false;ud.tutorialStep=replay?0:(ud.tutorialStep||0);
   saveCurrentData();tutorialSync();
 }
 function tutorialSync(){if(tutorialActive())renderTutorial();else tutorialHide();}
 function tutorialHide(){const h=document.getElementById('tutHost');if(h)h.innerHTML='';}
-function tutorialNote(what){if(what==='settings')tut.settingsSaved=true;}
+// Saves the two study-time boxes of step 2.
+function tutSaveHours(){
+  const sc=document.getElementById('tutSchool'),ns=document.getElementById('tutNonSchool');
+  if(!sc||!ns)return;
+  const val=(el,dflt,max)=>Math.min(max,Math.max(0.5,Number(el.value)||dflt));
+  schoolDayCapHours=val(sc,2,12);nonSchoolDayCapHours=val(ns,4,14);
+}
 function tutorialAfterModal(){if(tutorialActive())renderTutorial();}
 function tutGo(n){
   ud.tutorialStep=n;
@@ -4916,7 +5001,7 @@ function renderTutorial(){
     inner=`<div style="font-size:42px;margin-bottom:6px;">🗓️</div>
       <h3>Welcome to Stackle, ${name}!</h3>
       <p>Let's set up your planner in 3 quick steps so Stackle can build a study schedule around your life:</p>
-      <p style="text-align:left;margin:0 auto 14px;max-width:290px;color:var(--ink);"><b>1.</b> Your fixed schedule (sleep, school…)<br><b>2.</b> Your tasks &amp; exams<br><b>3.</b> How much you want to study each day</p>
+      <p style="text-align:left;margin:0 auto 14px;max-width:290px;color:var(--ink);"><b>1.</b> Your fixed schedule (sleep, school, CCA…)<br><b>2.</b> Your ideal study time each day<br><b>3.</b> Your tasks &amp; exams</p>
       <button class="tut-primary" data-act="next" style="width:100%;">Let's go →</button>
       <div><button class="tut-ghost" data-act="skip">Skip setup</button></div>`;
   }else if(s===1){
@@ -4925,7 +5010,7 @@ function renderTutorial(){
     const list=fixedSchedules.map(f=>`<li>✓ <b>${tutEsc(f.name)}</b> · ${f.days.map(d=>DAY_NAMES[d]).join(', ')} · ${f.start}–${f.end}</li>`).join('');
     inner=`<div class="tut-dots">${dots}</div><div class="tut-kicker">Step 1 of 3</div>
       <h3>Your fixed schedule</h3>
-      <p>Add everything that repeats weekly and can't move — sleep, school, tuition, meals. Stackle never plans study over these.</p>
+      <p>Start with what repeats every week and can't move — sleep, school, CCA and religious activities, plus tuition or meals. Tap one to adjust its days and times. Stackle never plans study over these.</p>
       ${chips?`<div class="tut-chips">${chips}</div>`:''}
       <button class="tut-accent" data-act="addfs">➕ Add a fixed schedule</button>
       ${list?`<ul class="tut-done">${list}</ul>`:''}
@@ -4933,25 +5018,24 @@ function renderTutorial(){
       <div class="tut-row"><button class="tut-ghost" data-act="skip">Skip setup</button>
         <button class="tut-primary" data-act="next" ${fixedSchedules.length?'':'disabled'}>Next →</button></div>`;
   }else if(s===2){
-    const list=variableTasks.map(t=>`<li>✓ <b>${tutEsc(t.name)}</b> · ${t.type==='exam'?'Exam':'Task'} · due ${tutEsc(t.dueDate)}</li>`).join('');
+    const box=(id,label,value,max)=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" type="number" inputmode="decimal" min="0.5" max="${max}" step="0.5" value="${value}"></div>`;
     inner=`<div class="tut-dots">${dots}</div><div class="tut-kicker">Step 2 of 3</div>
+      <h3>Your ideal study time</h3>
+      <p>What's the most you'd like to study in a day, in hours? Stackle only goes over this when a deadline is close. You can change it later in ⚙️ Settings.</p>
+      ${box('tutSchool','School days (hours)',schoolDayCapHours,12)}
+      ${box('tutNonSchool','Non-school days (hours)',nonSchoolDayCapHours,14)}
+      <div class="tut-row"><button class="tut-ghost" data-act="back">← Back</button>
+        <button class="tut-primary" data-act="next">Next →</button></div>`;
+  }else if(s===3){
+    const list=variableTasks.map(t=>`<li>✓ <b>${tutEsc(t.name)}</b> · ${t.type==='exam'?'Exam':'Task'} · due ${tutEsc(t.dueDate)}</li>`).join('');
+    inner=`<div class="tut-dots">${dots}</div><div class="tut-kicker">Step 3 of 3</div>
       <h3>Your tasks &amp; exams</h3>
       <p>Add homework or assignments with a due date and the hours they need. For exams, add the chapters you need to revise. ${STUDY_AI_ENABLED?'You can also load them from the built-in MOE syllabus library. ':''}Stackle spreads study blocks through your free time before each deadline.</p>
       <button class="tut-accent" data-act="addtask">➕ Add a task or exam</button>
       ${list?`<ul class="tut-done">${list}</ul>`:''}
       <div class="tut-row"><button class="tut-ghost" data-act="back">← Back</button>
-        <button class="tut-primary" data-act="next" ${variableTasks.length?'':'disabled'}>Next →</button></div>
-      <div style="text-align:center;"><button class="tut-ghost" data-act="next">No tasks yet — skip</button></div>`;
-  }else if(s===3){
-    inner=`<div class="tut-dots">${dots}</div><div class="tut-kicker">Step 3 of 3</div>
-      <h3>Set your study time</h3>
-      <p>Open Settings${STUDY_AI_ENABLED?', pick your level (so you see the right syllabus),':''} and choose your ideal study hours per day — fewer on school days, more on weekends. Stackle can go over this when a deadline is close.</p>
-      <button class="tut-accent" data-act="settings">⚙️ Open Settings</button>
-      <ul class="tut-done" style="${tut.settingsSaved?'':'display:none'}"><li>✓ Ideal hours: school days <b>${schoolDayCapHours}h</b> · other days <b>${nonSchoolDayCapHours}h</b>${studentLevel?' · level set':''}</li></ul>
-      ${STUDY_AI_ENABLED?'<div class="tut-hint">Optional: you can also add an AI key there to unlock PDF study plans and quizzes.</div>':''}
-      <div class="tut-row"><button class="tut-ghost" data-act="back">← Back</button>
-        <button class="tut-primary" data-act="next" ${tut.settingsSaved?'':'disabled'}>Finish ✓</button></div>
-      <div style="text-align:center;"><button class="tut-ghost" data-act="next">Keep defaults (${schoolDayCapHours}h / ${nonSchoolDayCapHours}h) &amp; finish</button></div>`;
+        <button class="tut-primary" data-act="next" ${variableTasks.length?'':'disabled'}>Finish ✓</button></div>
+      <div style="text-align:center;"><button class="tut-ghost" data-act="next">No tasks yet — finish</button></div>`;
   }else{
     inner=`<div style="font-size:42px;margin-bottom:6px;">🎉</div>
       <h3>You're all set!</h3>
@@ -4962,13 +5046,13 @@ function renderTutorial(){
   host.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>openEditFSModal(null,TUT_PRESETS[b.dataset.preset].p));
   host.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.act;
+    if(s===2)tutSaveHours();
     if(a==='next')tutGo(s+1);
     else if(a==='back')tutGo(s-1);
     else if(a==='skip')tutSkip();
     else if(a==='finish')tutFinish();
     else if(a==='addfs')openEditFSModal(null);
     else if(a==='addtask')openEditTaskModal(null);
-    else if(a==='settings')openSettingsModal();
   });
 }
 
@@ -4976,6 +5060,7 @@ function renderTutorial(){
    INIT
    ============================================= */
 function initApp(){
+  clearInterval(friendsTimer);friendsTimer=setInterval(renderFriendsPanel,10000);setTimeout(renderFriendsPanel,0);
   if(!STUDY_AI_ENABLED)document.querySelectorAll('[data-tab="quiz"],[data-dtab="quiz"]').forEach(b=>b.style.display='none');
   weekStart=mondayOf(new Date());viewStart=14;viewEnd=46;dayCount=7;currentTab='cal';
   if(!assignments.length)runScheduler();else renderWeek(); // keep saved blocks (manual moves, follow-ups, quiz links) instead of rebuilding on every login
