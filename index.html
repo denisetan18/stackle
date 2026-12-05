@@ -761,7 +761,7 @@ function emptyUserData(){
     variableTasks:[],fixedSchedules:[],assignments:[],completedSlotsArr:[],stickers:{},
     weeklyChecklist:[],dailyChecklist:[],notes:'',dayReminders:{},
     practiceQuizHistory:{},
-    settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:'',discoverable:true}, // new students are listed in Discover unless they untick it at setup
+    settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:'',discoverable:true,discoverSeen:false}, // students are listed in Discover unless they untick it
     tutorialDone:false,tutorialStep:0, // false => show the first-time guided setup. Older accounts have no flag, so they skip it.
   };
 }
@@ -882,7 +882,7 @@ function collectUserData(){
   ud.variableTasks=variableTasks;
   ud.fixedSchedules=fixedSchedules;
   ud.assignments=assignments;
-  ud.settings={schoolDayCapHours,nonSchoolDayCapHours,studentLevel,discoverable};
+  ud.settings={schoolDayCapHours,nonSchoolDayCapHours,studentLevel,discoverable,discoverSeen};
   ud.practiceQuizHistory=practiceQuizHistory;
   // ud.notes is kept current by the notes textareas' input listeners
   return ud;
@@ -1053,7 +1053,7 @@ function shareProfile(){
   });
 }
 function setStudentProfile(level,listed){
-  studentLevel=level;discoverable=!!(listed&&level);
+  studentLevel=level;discoverable=!!(listed&&level);discoverSeen=true;
   saveCurrentData();shareProfile();
 }
 async function publishStickers(){
@@ -1176,8 +1176,14 @@ function discoverHtml(){
     return `<div class="fp-person"><div class="fp-who" title="${n} (@${u})"><span class="fp-name">${n}</span><span class="fp-user">@${u}</span></div>${levelShort(r.level)?`<span class="fp-level">${levelShort(r.level)}</span>`:''}${action}</div>`;
   }).join('')}</div>`;
 }
-function openListingModal(){
-  openModal(`<div class="modal-handle"></div><h3>Your Discover listing</h3>
+// Accounts made before Discover: asked once, with listing already ticked. Closing it without saving asks again next time.
+function askDiscoverOnce(){
+  if(!currentUser||discoverSeen||discoverable||ud.tutorialDone===false)return;
+  if(document.getElementById('modalOverlay').classList.contains('show'))return;
+  openListingModal(true);
+}
+function openListingModal(first){
+  openModal(`<div class="modal-handle"></div><h3>${first===true?'Students can now find each other':'Your Discover listing'}</h3>
     <div class="field"><label for="lsLevel">Your level</label><select id="lsLevel">${levelOptions(studentLevel)}</select></div>
     <label class="check-row"><input type="checkbox" id="lsShow" checked><span>${DISCOVER_LABEL}</span></label>
     <div style="font-size:12px;color:var(--ink-faint);margin-bottom:12px;">Anyone signed in to Stackle can see the list. Your stickers and focus status stay visible to accepted friends only.</div>
@@ -1201,7 +1207,7 @@ function paintPanel(el,html){
   el.querySelectorAll('[data-friends]').forEach(b=>b.onclick=()=>{if(isDesktop())switchDesktopTab('me');else switchTab('me');});
   el.querySelectorAll('[data-rank]').forEach(b=>b.onclick=()=>setRankMode(b.dataset.rank));
   el.querySelectorAll('[data-ptab]').forEach(b=>b.onclick=()=>setPanelTab(b.dataset.ptab));
-  el.querySelectorAll('[data-listing]').forEach(b=>b.onclick=openListingModal);
+  el.querySelectorAll('[data-listing]').forEach(b=>b.onclick=()=>openListingModal());
   el.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>setFloatOpen(b.dataset.fold==='open'));
   el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.disabled=true;addFriend(b.dataset.add).then(()=>{el._html=null;renderFriendsPanel();});});
 }
@@ -1247,6 +1253,7 @@ function hydrateState(){
   nonSchoolDayCapHours=s.nonSchoolDayCapHours||4;
   studentLevel=s.studentLevel||'';
   discoverable=!!s.discoverable;
+  discoverSeen=!!s.discoverSeen;
 }
 
 /* =============================================
@@ -1259,7 +1266,8 @@ let weeklyChecklist=[],dailyChecklist=[],dayReminders={};
 let practiceQuizHistory={}; // "{subjectKey}-{itemId}" -> [{id,date,score,confidence,questions,userAnswers,notes}, ...]
 let schoolDayCapHours=2,nonSchoolDayCapHours=4;
 let studentLevel=''; // '' | 'sec1' | 'sec2' | 'sec3' | 'sec4-5' — filters which syllabus subjects are shown
-let discoverable=false; // listed under Discover. On by default for new accounts; accounts without the setting stay hidden
+let discoverable=false; // listed under Discover; the default choice for everyone
+let discoverSeen=false; // the student has had the chance to untick it (older accounts get a one-time window)
 let weekStart=mondayOf(new Date());
 let viewStart=14,viewEnd=46,dayCount=7; // week view, 07:00-23:00 by default
 let lastUnscheduled=[];
@@ -4660,7 +4668,7 @@ function openSettingsModal(){
     </div>
 
     <div class="field"><label for="setLevel">🎓 Your level</label><select id="setLevel">${levelOptions(studentLevel)}</select></div>
-    <label class="check-row"><input type="checkbox" id="setDiscover" ${discoverable?'checked':''}><span>${DISCOVER_LABEL}</span></label>
+    <label class="check-row"><input type="checkbox" id="setDiscover" ${discoverable||!discoverSeen?'checked':''}><span>${DISCOVER_LABEL}</span></label>
 
     <div style="font-size:12px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;">📅 Ideal daily study hours</div>
     <div style="font-size:12px;color:var(--ink-soft);margin:-4px 0 10px;line-height:1.45;">Stackle aims to keep each day within these hours. If a deadline is close, it will add more study time so everything is done <b>before</b> the deadline.</div>
@@ -5225,7 +5233,7 @@ function tutorialAfterModal(){if(tutorialActive())renderTutorial();}
 function tutGo(n){
   const leftWelcome=!ud.tutorialStep&&n===1;
   ud.tutorialStep=n;
-  if(leftWelcome)shareProfile(); // level and Discover choice from the welcome card
+  if(leftWelcome){discoverSeen=true;shareProfile();} // level and Discover choice from the welcome card
   if(n>=1&&n<=3){ // keep the calendar visible behind the coach card
     if(isDesktop())switchDesktopTab('cal');else switchTab('cal');
   }
@@ -5240,7 +5248,7 @@ function tutFinish(){
 function tutSkip(){
   if(!studentLevel){showToast('Choose your level first.');return;}
   if(!confirm('Skip the guided setup? You can replay it any time from ⚙️ Settings.'))return;
-  ud.tutorialDone=true;ud.tutorialStep=0;saveCurrentData();tutorialHide();shareProfile();
+  ud.tutorialDone=true;ud.tutorialStep=0;discoverSeen=true;saveCurrentData();tutorialHide();shareProfile();
 }
 function renderTutorial(){
   if(!tutorialActive()){tutorialHide();return;}
@@ -5286,7 +5294,7 @@ function renderTutorial(){
       <p>Let's set up your planner in 3 quick steps so Stackle can build a study schedule around your life:</p>
       <p style="text-align:left;margin:0 auto 14px;max-width:290px;color:var(--ink);"><b>1.</b> Your fixed schedule (sleep, school, CCA…)<br><b>2.</b> Your ideal study time each day<br><b>3.</b> Your tasks &amp; exams</p>
       <div class="field" style="text-align:left;"><label for="tutLevel">First, what level are you in?</label><select id="tutLevel">${levelOptions(studentLevel)}</select></div>
-      <label class="check-row"><input type="checkbox" id="tutDiscover" ${discoverable?'checked':''}><span>${DISCOVER_LABEL}</span></label>
+      <label class="check-row"><input type="checkbox" id="tutDiscover" ${discoverable||!discoverSeen?'checked':''}><span>${DISCOVER_LABEL}</span></label>
       <button class="tut-primary" data-act="next" style="width:100%;" ${studentLevel?'':'disabled'}>Let's go →</button>
       <div><button class="tut-ghost" data-act="skip">Skip setup</button></div>`;
   }else if(s===1){
@@ -5350,7 +5358,7 @@ function renderTutorial(){
    INIT
    ============================================= */
 function initApp(){
-  clearInterval(friendsTimer);friendsTimer=setInterval(renderFriendsPanel,10000);setTimeout(startFriendships,0);
+  clearInterval(friendsTimer);friendsTimer=setInterval(renderFriendsPanel,10000);setTimeout(startFriendships,0);setTimeout(askDiscoverOnce,600);
   if(!STUDY_AI_ENABLED)document.querySelectorAll('[data-tab="quiz"],[data-dtab="quiz"]').forEach(b=>b.style.display='none');
   weekStart=mondayOf(new Date());viewStart=14;viewEnd=46;dayCount=7;currentTab='cal';
   if(!assignments.length)runScheduler();else renderWeek(); // keep saved blocks (manual moves, follow-ups, quiz links) instead of rebuilding on every login
