@@ -261,6 +261,9 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .fp-modes{display:flex;gap:4px;margin:2px 0 4px;}
 .fp-modes button{border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;}
 .fp-modes button.active{background:var(--ink);border-color:var(--ink);color:var(--card);}
+.invite-btn{width:100%;margin-top:10px;border:1px dashed var(--line-strong);background:transparent;color:var(--ink);border-radius:9px;padding:10px;font-size:13px;font-weight:700;}
+.invite-wa{display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;background:#1F8F4E;color:#fff;margin-bottom:10px;}
+.login-invite{background:var(--mint-soft);color:var(--mint-text);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin-bottom:16px;}
 .friend-actions{display:flex;gap:6px;flex-shrink:0;}
 .friend-view-btn.primary{background:var(--mint);border-color:var(--mint);color:#fff;}
 .friend-sub{font-size:12px;font-weight:700;color:var(--ink-soft);margin-top:10px;}
@@ -476,6 +479,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
       <div class="mark">🗓️</div>
       <h1>Stackle</h1>
     </div>
+    <div class="login-invite" id="loginInvite" style="display:none;"></div>
     <div class="login-tabs">
       <button class="login-tab active" id="ltLogin">Log in</button>
       <button class="login-tab" id="ltSignup">Sign up</button>
@@ -846,6 +850,7 @@ async function logoutUser(){
   document.getElementById('loginScreen').style.display='flex';
   document.getElementById('loginUser').value='';
   document.getElementById('loginPass').value='';
+  showLoginInvite();
 }
 
 /* ---------- cloud session: load, save, live sync ---------- */
@@ -993,15 +998,16 @@ function computeFriends(){
   Object.keys(profileCache).forEach(u=>{if(!acc.has(u))Object.assign(profileCache[u],{stickers:{},focusAt:0});});
   return changed;
 }
-function friendsChanged(){if(!currentUser)return;computeFriends();renderFriendsPanel();renderFriendSections();}
+function friendsChanged(){if(!currentUser)return;computeFriends();renderFriendsPanel();renderFriendSections();offerInvite();}
 function startFriendships(){
   stopFriendships();
-  if(CLOUD){
-    const me=currentUser.username;
+  if(!CLOUD)relationsReady=true;
+  else{
+    const me=currentUser.username,got=new Set();
     [['from','out'],['to','in']].forEach(([field,key])=>{
       frUnsubs.push(fbDb.collection('friendships').where(field,'==',me).onSnapshot(snap=>{
         const m={};snap.forEach(d=>m[d.id]=d.data());
-        frDocs[key]=m;friendsChanged();
+        frDocs[key]=m;got.add(key);relationsReady=got.size===2;friendsChanged();
         [...friendIn,...friendOut].forEach(u=>{if(!profileCache[u])fetchProfile(u).then(p=>{if(p)renderFriendSections();});});
       },e=>{console.warn('Stackle friends unavailable',e);frError=true;friendsChanged();}));
     });
@@ -1013,7 +1019,65 @@ function stopFriendships(){
   Object.values(friendWatchers).forEach(off=>off());friendWatchers={};
   Object.keys(profileCache).forEach(k=>delete profileCache[k]);
   frDocs={in:{},out:{}};friends=[];friendIn=[];friendOut=[];frError=false;frSig='';
-  directory=null;dirAt=0;dirError=false;
+  directory=null;dirAt=0;dirError=false;relationsReady=false;inviteAsked=false;
+}
+
+/* ---------- invite links ----------
+   ?invite=username is remembered on this browser until the visitor signs up or logs in and answers it.
+   Accepting only sends a friend request; the inviter still has to accept it. */
+const INVITE_KEY='stackle_invite';
+let relationsReady=false,inviteAsked=false;
+function pendingInvite(){const u=localStorage.getItem(INVITE_KEY)||'';return USER_RE.test(u)?u:'';}
+function clearInvite(){localStorage.removeItem(INVITE_KEY);}
+function captureInvite(){
+  const url=new URL(location.href),u=(url.searchParams.get('invite')||'').trim().toLowerCase();
+  if(!url.searchParams.has('invite'))return;
+  if(USER_RE.test(u)){localStorage.setItem(INVITE_KEY,u);inviteAsked=false;}
+  url.searchParams.delete('invite');
+  history.replaceState(null,'',url.pathname+url.search+url.hash);
+}
+function inviteLink(){return location.origin+location.pathname+'?invite='+encodeURIComponent(currentUser.username);}
+function openInviteModal(){
+  const link=inviteLink(),text='Study with me on Stackle! See when I\'m focusing and compare focus blocks: ';
+  openModal(`<div class="modal-handle"></div><h3>Invite friends</h3>
+    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5;">Send this link to a friend. They sign up, tap once to send you a request, and you accept it under 🏅 Me.</div>
+    <div class="field"><label for="invLink">Your invite link</label><input id="invLink" type="text" readonly value="${tutEsc(link)}"></div>
+    <a class="btn invite-wa" href="https://wa.me/?text=${encodeURIComponent(text+link)}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+    <div class="modal-actions">
+      <button class="btn btn-accent" id="invCopy">Copy link</button>
+      ${navigator.share?'<button class="btn btn-ghost" id="invShare">More…</button>':''}
+      <button class="btn btn-ghost" id="mClose">Close</button>
+    </div>`);
+  const inp=document.getElementById('invLink');
+  inp.onfocus=()=>inp.select();
+  document.getElementById('invCopy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(link);showToast('Invite link copied.');}
+    catch(e){inp.focus();inp.select();showToast('Press and hold the link to copy it.');}
+  };
+  const sh=document.getElementById('invShare');
+  if(sh)sh.onclick=()=>navigator.share({title:'Stackle',text,url:link}).catch(()=>{}); // closing the share sheet is fine
+}
+// Sends the request for a remembered invite. The invite is kept only if it might work on a later try.
+async function sendInvite(){
+  const u=pendingInvite();if(!u||!currentUser)return;
+  if(u===currentUser.username||friends.includes(u)||friendOut.includes(u)){clearInvite();return;}
+  let found;try{found=await lookupUser(u);}catch(e){showToast(friendErr(e));return;}
+  if(!found){clearInvite();showToast('That invite link is for an account that no longer exists.');return;}
+  if(await addFriend(u))clearInvite();
+}
+// For students who are past the welcome card (that card has its own tick box).
+function offerInvite(){
+  const u=pendingInvite();
+  if(!u||!currentUser||!relationsReady||inviteAsked||tutorialActive())return;
+  if(u===currentUser.username){clearInvite();return;}
+  if(friends.includes(u)||friendOut.includes(u)){clearInvite();showToast(friends.includes(u)?'You and @'+u+' are already friends.':'You already sent @'+u+' a request.');return;}
+  if(document.getElementById('modalOverlay').classList.contains('show'))return;
+  inviteAsked=true;
+  openModal(`<div class="modal-handle"></div><h3>@${tutEsc(u)} invited you</h3>
+    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:14px;line-height:1.5;">${friendIn.includes(u)?'Accept their friend request':'Send them a friend request'} to see when each other is focusing and compare focus blocks.</div>
+    <div class="modal-actions"><button class="btn btn-accent" id="invYes">${friendIn.includes(u)?'Accept':'Send friend request'}</button><button class="btn btn-ghost" id="invNo">Not now</button></div>`);
+  document.getElementById('invYes').onclick=()=>{closeModal();sendInvite();};
+  document.getElementById('invNo').onclick=()=>{clearInvite();closeModal();};
 }
 
 /* ---------- profiles ---------- */
@@ -1178,7 +1242,7 @@ function discoverHtml(){
 }
 // Accounts made before Discover: asked once, with listing already ticked. Closing it without saving asks again next time.
 function askDiscoverOnce(){
-  if(!currentUser||discoverSeen||discoverable||ud.tutorialDone===false)return;
+  if(!currentUser||discoverSeen||discoverable||ud.tutorialDone===false||pendingInvite())return;
   if(document.getElementById('modalOverlay').classList.contains('show'))return;
   openListingModal(true);
 }
@@ -1207,6 +1271,7 @@ function paintPanel(el,html){
   el.querySelectorAll('[data-friends]').forEach(b=>b.onclick=()=>{if(isDesktop())switchDesktopTab('me');else switchTab('me');});
   el.querySelectorAll('[data-rank]').forEach(b=>b.onclick=()=>setRankMode(b.dataset.rank));
   el.querySelectorAll('[data-ptab]').forEach(b=>b.onclick=()=>setPanelTab(b.dataset.ptab));
+  el.querySelectorAll('[data-invite]').forEach(b=>b.onclick=openInviteModal);
   el.querySelectorAll('[data-listing]').forEach(b=>b.onclick=()=>openListingModal());
   el.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>setFloatOpen(b.dataset.fold==='open'));
   el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.disabled=true;addFriend(b.dataset.add).then(()=>{el._html=null;renderFriendsPanel();});});
@@ -1220,12 +1285,13 @@ function renderFriendsPanel(){
   const tabs=`<div class="fp-tabs" role="tablist">${[['friends','Friends'],['discover','Discover']].map(([k,l])=>`<button type="button" role="tab" data-ptab="${k}" class="${panelTab===k?'active':''}" aria-selected="${panelTab===k}">${l}</button>`).join('')}</div>`;
   const body=limit=>asks+(panelTab==='discover'?discoverHtml()
     :frError?note('Friends are unavailable right now.'):friends.length?`<div class="fp-caption">Focus ranking · 🍅 = 25 min block</div>`+rankHtml(limit):note('No friends yet. Find people under Discover, or add a username under 🏅 Me.'));
+  const invite=panelTab==='friends'?'<button type="button" class="fp-link on" data-invite>📨 Invite friends</button>':'';
   const desk=document.getElementById('dsbFriendsList'),float=document.getElementById('friendsFloat');
-  if(desk)paintPanel(desk,tabs+body(8));
+  if(desk)paintPanel(desk,tabs+body(8)+invite);
   if(float){
     const open=floatIsOpen();
     float.style.display='';float.classList.toggle('folded',!open);
-    paintPanel(float,open?`<div class="fp-head">${tabs}<button type="button" class="fp-fold" data-fold="close" aria-label="Hide friends panel">✕</button></div>${body(3)}`
+    paintPanel(float,open?`<div class="fp-head">${tabs}<button type="button" class="fp-fold" data-fold="close" aria-label="Hide friends panel">✕</button></div>${body(3)}${invite}`
       :`<button type="button" class="fp-fold open" data-fold="open">👥 Friends${friendIn.length?` <b>${friendIn.length}</b>`:''}</button>`);
   }
 }
@@ -3154,7 +3220,8 @@ function renderProfileSheet(body){
   <div id="stickerJournalContent"></div>`;
   html+=`<div class="section-title" style="margin-top:20px;">Friends</div>
     <div class="js-friends"></div>
-    <div class="add-friend-row"><input id="addFriendInp" placeholder="Friend's username" autocapitalize="none"><button id="addFriendBtn">Send request</button></div>`;
+    <div class="add-friend-row"><input id="addFriendInp" placeholder="Friend's username" autocapitalize="none"><button id="addFriendBtn">Send request</button></div>
+    <button type="button" class="invite-btn" id="inviteBtn">📨 Invite friends with a link</button>`;
   html+=`<button class="logout-btn" id="logoutBtn">Log out</button>`;
   body.innerHTML=html;
   renderStickerJournal('today');
@@ -3162,6 +3229,7 @@ function renderProfileSheet(body){
   body.querySelector('#sjWeek')?.addEventListener('click',()=>{setJournalNav('week');renderStickerJournal('week');});
   body.querySelector('#sjAll')?.addEventListener('click',()=>{setJournalNav('all');renderStickerJournal('all');});
   renderFriendSections();
+  body.querySelector('#inviteBtn')?.addEventListener('click',openInviteModal);
   const afi=body.querySelector('#addFriendInp'),afb=body.querySelector('#addFriendBtn');
   const send=()=>addFriend(afi.value).then(done=>{if(done)afi.value='';});
   if(afb)afb.onclick=send;
@@ -5161,6 +5229,7 @@ document.getElementById('ltSignup').onclick=()=>{
   document.getElementById('loginSubmit').textContent='Create account';document.getElementById('displayNameField').style.display='block';document.getElementById('loginErr').textContent='';
 };
 function enterApp(){
+  document.getElementById('loginInvite').style.display='none';
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('app').style.display='flex';
   initApp();
@@ -5180,6 +5249,14 @@ document.getElementById('loginSubmit').onclick=async()=>{
   if(err){errEl.textContent=err;return;}
   enterApp();
 };
+// Invite link: remember it, and greet a visitor who isn't signed in yet.
+captureInvite();
+function showLoginInvite(){
+  const u=pendingInvite(),el=document.getElementById('loginInvite');
+  el.style.display=u?'':'none';
+  if(u)el.innerHTML=`<b>@${u}</b> invited you to study together. Sign up (or log in) to add them.`;
+}
+if(pendingInvite()){document.getElementById('ltSignup').click();showLoginInvite();}
 // Cloud mode: restore the session automatically (same account, any browser, after a reload).
 if(CLOUD){
   const card=document.querySelector('#loginScreen .login-card');
@@ -5244,11 +5321,13 @@ function tutFinish(){
   ud.tutorialDone=true;ud.tutorialStep=0;
   runScheduler();saveCurrentData();tutorialHide();
   showToast('🎉 Setup complete — your plan is ready!');
+  offerInvite(); // only if an invite arrived after the welcome card
 }
 function tutSkip(){
   if(!studentLevel){showToast('Choose your level first.');return;}
   if(!confirm('Skip the guided setup? You can replay it any time from ⚙️ Settings.'))return;
   ud.tutorialDone=true;ud.tutorialStep=0;discoverSeen=true;saveCurrentData();tutorialHide();shareProfile();
+  offerInvite(); // asks, if they skipped with the invite still ticked
 }
 function renderTutorial(){
   if(!tutorialActive()){tutorialHide();return;}
@@ -5295,6 +5374,7 @@ function renderTutorial(){
       <p style="text-align:left;margin:0 auto 14px;max-width:290px;color:var(--ink);"><b>1.</b> Your fixed schedule (sleep, school, CCA…)<br><b>2.</b> Your ideal study time each day<br><b>3.</b> Your tasks &amp; exams</p>
       <div class="field" style="text-align:left;"><label for="tutLevel">First, what level are you in?</label><select id="tutLevel">${levelOptions(studentLevel)}</select></div>
       <label class="check-row"><input type="checkbox" id="tutDiscover" ${discoverable||!discoverSeen?'checked':''}><span>${DISCOVER_LABEL}</span></label>
+      ${pendingInvite()&&pendingInvite()!==currentUser.username?`<label class="check-row"><input type="checkbox" id="tutInvite" checked><span><b>@${tutEsc(pendingInvite())}</b> invited you. Send them a friend request.</span></label>`:''}
       <button class="tut-primary" data-act="next" style="width:100%;" ${studentLevel?'':'disabled'}>Let's go →</button>
       <div><button class="tut-ghost" data-act="skip">Skip setup</button></div>`;
   }else if(s===1){
@@ -5345,6 +5425,8 @@ function renderTutorial(){
   host.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.act;
     if(s===2)tutSaveHours();
+    const inv=host.querySelector('#tutInvite');
+    if(inv&&studentLevel&&(a==='next'||a==='skip')){if(!inv.checked)clearInvite();else if(a==='next')sendInvite();}
     if(a==='next')tutGo(s+1);
     else if(a==='back')tutGo(s-1);
     else if(a==='skip')tutSkip();
