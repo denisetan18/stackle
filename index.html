@@ -4,6 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Stackle — Plan smart, study smarter</title>
+<meta name="description" content="Plan your week, focus with friends and collect stickers as you go.">
+<!-- preview card shown when an invite link is shared (WhatsApp, Telegram…); these need full addresses -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Let's be productive together on Stackle ✨">
+<meta property="og:description" content="Plan your week, focus with friends and collect stickers as you go.">
+<meta property="og:image" content="https://stackle-silk.vercel.app/invite-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- installable app: home screen icon, opens without the browser bars -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stackle">
+<meta name="theme-color" content="#FFFFFF">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -48,6 +65,21 @@ button{font-family:inherit;cursor:pointer;}
 input,select,textarea{font-family:inherit;color:var(--ink);}
 
 /* ===== LOGIN ===== */
+.login-help{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--ink-soft);}
+.login-legal{margin-top:14px;text-align:center;font-size:11.5px;line-height:1.5;color:var(--ink-faint);}
+.login-legal a{color:var(--ink-soft);font-weight:600;}
+.modal-note{font-size:13px;color:var(--ink-soft);line-height:1.5;margin-bottom:12px;}
+.account-box{margin:12px 0;border-top:1px solid var(--line);padding-top:12px;}
+.account-title{font-size:12px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;}
+.account-row{display:block;width:100%;text-align:left;border:none;background:transparent;padding:9px 2px;font-size:13.5px;font-weight:600;color:var(--ink);text-decoration:none;cursor:pointer;}
+.account-row.danger{color:var(--coral);}
+.blocked-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px;}
+.fp-more{border:none;background:transparent;color:inherit;opacity:.6;font-size:15px;font-weight:800;padding:2px 4px;flex-shrink:0;}
+.fp-more:hover{opacity:1;}
+[hidden]#privacyLink,#signupAgree[hidden],#forgotBtn[hidden]{display:none;}
+.install-link{display:block;width:100%;border:none;background:transparent;margin-top:14px;font-size:12.5px;font-weight:700;color:var(--ink-soft);}
+html.installed .js-install,html.installed #loginInstallSteps{display:none;}
+.install-steps{margin:0 0 14px;padding-left:20px;font-size:14px;line-height:1.7;}
 #loginScreen{position:fixed;inset:0;z-index:200;background:linear-gradient(160deg,#1F2A44 0%,#3A2F6F 100%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
 .login-card{background:var(--card);border-radius:24px;padding:32px 28px;width:100%;max-width:380px;
@@ -262,6 +294,7 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
 .fp-modes button{border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;}
 .fp-modes button.active{background:var(--ink);border-color:var(--ink);color:var(--card);}
 .invite-btn{width:100%;margin-top:10px;border:1px dashed var(--line-strong);background:transparent;color:var(--ink);border-radius:9px;padding:10px;font-size:13px;font-weight:700;}
+.field textarea.invite-msg{font-size:13px;line-height:1.5;resize:none;}
 .invite-wa{display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;background:#1F8F4E;color:#fff;margin-bottom:10px;}
 .login-invite{background:var(--mint-soft);color:var(--mint-text);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin-bottom:16px;}
 .friend-actions{display:flex;gap:6px;flex-shrink:0;}
@@ -489,6 +522,11 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
     <div class="login-field"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
     <div class="login-err" id="loginErr"></div>
     <button class="login-btn" id="loginSubmit">Log in</button>
+    <button type="button" class="install-link" id="forgotBtn">Forgot password?</button>
+    <div class="login-help" id="forgotHelp" hidden></div>
+    <div class="login-legal"><span id="signupAgree" hidden>By creating an account you agree to our <a href="/privacy.html" target="_blank" rel="noopener">privacy policy</a>. Under 13? Ask a parent or guardian first.</span><a id="privacyLink" href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a></div>
+    <button type="button" class="install-link js-install">📲 Install Stackle on this device</button>
+    <ol class="install-steps" id="loginInstallSteps" style="margin:10px 0 0;font-size:12.5px;" hidden></ol>
   </div>
 </div>
 
@@ -737,6 +775,9 @@ function fmtShort(d){return d.toLocaleDateString('en-SG',{day:'numeric',month:'s
    AI key / level settings are hidden. Set to true to bring them all back.
    Saved quiz history and chapters are kept either way. */
 const STUDY_AI_ENABLED=false;
+/* Public contact for privacy requests, reports and forgotten passwords. Fill in here AND in privacy.html. */
+const CONTACT_EMAIL='stackle.productivity@gmail.com';
+const contactText=()=>CONTACT_EMAIL||'[contact email to be added]';
 const FIREBASE_CONFIG={
   apiKey:'AIzaSyCOSHfTWB46zHQClFwmPgmolY_49pUf4sg',
   authDomain:'stackle-9b34f.firebaseapp.com',
@@ -843,6 +884,9 @@ async function logoutUser(){
       authBusy=false;
     }
   }
+  leaveToLogin();
+}
+function leaveToLogin(){
   currentUser=null; ud={}; pendingRemote=null;
   if(typeof tutorialHide==='function')tutorialHide();
   if(typeof hidePomoPrompt==='function')hidePomoPrompt();
@@ -860,6 +904,7 @@ async function startCloudSession(user){
   const ref=fbDb.collection('users').doc(user.uid);
   let snap=await ref.get();
   if(!snap.exists){ // account exists in Auth but its data doc is missing (e.g. interrupted signup) — recreate empty
+    await user.reload(); // throws if the account has since been deleted
     const uname=(user.email||'user@').split('@')[0];
     await ref.set({username:uname,displayName:uname,dataJson:JSON.stringify(emptyUserData()),deviceId:DEVICE_ID,updatedAt:Date.now()});
     snap=await ref.get();
@@ -921,10 +966,12 @@ async function pushCloud(){
   const prevSynced=lastSyncedJson,prevTs=lastRemoteTs,prevSeen=lastSeenJson;
   lastSyncedJson=lastSeenJson=json;lastRemoteTs=ts;
   try{
-    await fbDb.collection('users').doc(currentUser.uid).set({dataJson:json,deviceId:DEVICE_ID,updatedAt:ts},{merge:true});
+    // update, not set: it must fail if the account was deleted on another device
+    await fbDb.collection('users').doc(currentUser.uid).update({dataJson:json,deviceId:DEVICE_ID,updatedAt:ts});
     publishStickers(); // handles its own errors, so it never holds up the main sync
   }catch(e){
     lastSyncedJson=prevSynced;lastRemoteTs=prevTs;lastSeenJson=prevSeen;
+    if(e&&e.code==='not-found'){accountGone();return;}
     console.warn('Stackle sync failed',e);
     clearTimeout(cloudTimer);cloudTimer=setTimeout(pushCloud,10000);
   }
@@ -932,7 +979,8 @@ async function pushCloud(){
 function listenRemote(){
   if(unsubRemote)unsubRemote();
   unsubRemote=fbDb.collection('users').doc(currentUser.uid).onSnapshot(snap=>{
-    if(!snap.exists||snap.metadata.hasPendingWrites)return;
+    if(snap.metadata.hasPendingWrites)return;
+    if(!snap.exists){if(!snap.metadata.fromCache)accountGone();return;}
     const d=snap.data();
     // compare content, not timestamps: another device's clock may be behind this one
     if(d.deviceId===DEVICE_ID||d.dataJson===lastSeenJson)return;
@@ -975,6 +1023,15 @@ window.addEventListener('pagehide',flushNow);
      directory/{username}             {uid,displayName,level}               only students who opted in; listed in Discover
      profiles/{username}/private/status {stickersJson,focusing,focusAt}     owner and accepted friends only
    The server rules (firestore.rules) enforce this. Local mode keeps the same relations in localStorage. */
+const LOCAL_BLOCK_KEY='stackle_blocks',LOCAL_REPORT_KEY='stackle_reports';
+let blockDocs={out:{},in:{}},blockedByMe=[],blockedEither=new Set();
+function loadLocalBlocks(){try{return JSON.parse(localStorage.getItem(LOCAL_BLOCK_KEY)||'{}');}catch(e){return{};}}
+function computeBlocks(){
+  const me=currentUser.username;
+  const all=CLOUD?Object.values({...blockDocs.out,...blockDocs.in}):Object.values(loadLocalBlocks());
+  blockedByMe=all.filter(b=>b.from===me).map(b=>b.to).sort();
+  blockedEither=new Set(all.filter(b=>b.from===me||b.to===me).map(b=>b.from===me?b.to:b.from));
+}
 const LOCAL_FR_KEY='stackle_friendships',USER_RE=/^[a-z0-9._-]{2,30}$/;
 let friends=[],friendIn=[],friendOut=[]; // derived from the relations below, never saved with the student's own data
 let frDocs={in:{},out:{}},frUnsubs=[],frError=false,frSig='';
@@ -986,14 +1043,16 @@ function myRelations(){ // [id, relation] pairs that involve the current student
 }
 function computeFriends(){
   const me=currentUser.username,acc=new Set(),inc=new Set(),out=new Set();
+  computeBlocks();
   myRelations().forEach(([,r])=>{
     const other=r.from===me?r.to:r.from;
+    if(blockedEither.has(other))return;
     if(r.status==='accepted')acc.add(other);else if(r.to===me)inc.add(other);else out.add(other);
   });
   friends=[...acc].sort();
   friendIn=[...inc].filter(u=>!acc.has(u)).sort();
   friendOut=[...out].filter(u=>!acc.has(u)).sort();
-  const sig=JSON.stringify([friends,friendIn,friendOut,frError]),changed=sig!==frSig;
+  const sig=JSON.stringify([friends,friendIn,friendOut,frError,[...blockedEither].sort()]),changed=sig!==frSig;
   frSig=sig;
   Object.keys(profileCache).forEach(u=>{if(!acc.has(u))Object.assign(profileCache[u],{stickers:{},focusAt:0});});
   return changed;
@@ -1011,6 +1070,12 @@ function startFriendships(){
         [...friendIn,...friendOut].forEach(u=>{if(!profileCache[u])fetchProfile(u).then(p=>{if(p)renderFriendSections();});});
       },e=>{console.warn('Stackle friends unavailable',e);frError=true;friendsChanged();}));
     });
+    [['from','out'],['to','in']].forEach(([field,key])=>{
+      frUnsubs.push(fbDb.collection('blocks').where(field,'==',me).onSnapshot(snap=>{
+        const m={};snap.forEach(d=>m[d.id]=d.data());
+        blockDocs[key]=m;friendsChanged();
+      },e=>console.warn('Stackle block list unavailable',e)));
+    });
   }
   friendsChanged();
 }
@@ -1018,6 +1083,7 @@ function stopFriendships(){
   frUnsubs.forEach(off=>off());frUnsubs=[];
   Object.values(friendWatchers).forEach(off=>off());friendWatchers={};
   Object.keys(profileCache).forEach(k=>delete profileCache[k]);
+  blockDocs={out:{},in:{}};blockedByMe=[];blockedEither=new Set();
   frDocs={in:{},out:{}};friends=[];friendIn=[];friendOut=[];frError=false;frSig='';
   directory=null;dirAt=0;dirError=false;relationsReady=false;inviteAsked=false;
 }
@@ -1037,22 +1103,32 @@ function captureInvite(){
   history.replaceState(null,'',url.pathname+url.search+url.hash);
 }
 function inviteLink(){return location.origin+location.pathname+'?invite='+encodeURIComponent(currentUser.username);}
+const INVITE_TEXT=[
+  "Heyyy, let's be productive together! ✨",
+  'Come join me on Stackle:',
+  '',
+  '📅 It plans your study time around school and CCA',
+  '🟢 We can see when each other is focusing, so no more studying alone',
+  '🌟 Every focus session earns you a cute sticker',
+  '',
+  'We got this 💪 Join me here 👇'
+].join('\n');
 function openInviteModal(){
-  const link=inviteLink(),text='Study with me on Stackle! See when I\'m focusing and compare focus blocks: ';
+  const link=inviteLink(),text=INVITE_TEXT,message=text+'\n'+link;
   openModal(`<div class="modal-handle"></div><h3>Invite friends</h3>
     <div style="font-size:13px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5;">Send this link to a friend. They sign up, tap once to send you a request, and you accept it under 🏅 Me.</div>
-    <div class="field"><label for="invLink">Your invite link</label><input id="invLink" type="text" readonly value="${tutEsc(link)}"></div>
-    <a class="btn invite-wa" href="https://wa.me/?text=${encodeURIComponent(text+link)}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+    <div class="field"><label for="invLink">Your invite</label><textarea id="invLink" class="invite-msg" rows="12" readonly>${tutEsc(message)}</textarea></div>
+    <a class="btn invite-wa" href="https://wa.me/?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
     <div class="modal-actions">
-      <button class="btn btn-accent" id="invCopy">Copy link</button>
+      <button class="btn btn-accent" id="invCopy">Copy invite</button>
       ${navigator.share?'<button class="btn btn-ghost" id="invShare">More…</button>':''}
       <button class="btn btn-ghost" id="mClose">Close</button>
     </div>`);
   const inp=document.getElementById('invLink');
   inp.onfocus=()=>inp.select();
   document.getElementById('invCopy').onclick=async()=>{
-    try{await navigator.clipboard.writeText(link);showToast('Invite link copied.');}
-    catch(e){inp.focus();inp.select();showToast('Press and hold the link to copy it.');}
+    try{await navigator.clipboard.writeText(message);showToast('Invite copied. Paste it to a friend ✨');}
+    catch(e){inp.focus();inp.select();showToast('Press and hold the message to copy it.');}
   };
   const sh=document.getElementById('invShare');
   if(sh)sh.onclick=()=>navigator.share({title:'Stackle',text,url:link}).catch(()=>{}); // closing the share sheet is fine
@@ -1060,7 +1136,7 @@ function openInviteModal(){
 // Sends the request for a remembered invite. The invite is kept only if it might work on a later try.
 async function sendInvite(){
   const u=pendingInvite();if(!u||!currentUser)return;
-  if(u===currentUser.username||friends.includes(u)||friendOut.includes(u)){clearInvite();return;}
+  if(u===currentUser.username||friends.includes(u)||friendOut.includes(u)||blockedEither.has(u)){clearInvite();return;}
   let found;try{found=await lookupUser(u);}catch(e){showToast(friendErr(e));return;}
   if(!found){clearInvite();showToast('That invite link is for an account that no longer exists.');return;}
   if(await addFriend(u))clearInvite();
@@ -1074,7 +1150,7 @@ function offerInvite(){
   if(document.getElementById('modalOverlay').classList.contains('show'))return;
   inviteAsked=true;
   openModal(`<div class="modal-handle"></div><h3>@${tutEsc(u)} invited you</h3>
-    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:14px;line-height:1.5;">${friendIn.includes(u)?'Accept their friend request':'Send them a friend request'} to see when each other is focusing and compare focus blocks.</div>
+    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:14px;line-height:1.5;">${friendIn.includes(u)?'Accept their friend request':'Send them a friend request'} so you can see when each other is focusing and cheer each other on. 🎉</div>
     <div class="modal-actions"><button class="btn btn-accent" id="invYes">${friendIn.includes(u)?'Accept':'Send friend request'}</button><button class="btn btn-ghost" id="invNo">Not now</button></div>`);
   document.getElementById('invYes').onclick=()=>{closeModal();sendInvite();};
   document.getElementById('invNo').onclick=()=>{clearInvite();closeModal();};
@@ -1221,7 +1297,7 @@ function loadDirectory(){
 // Everyone listed who isn't already a friend; your own level first.
 function discoverRows(){
   const me=currentUser.username;
-  return (directory||[]).filter(r=>r.fn!==me&&!friends.includes(r.fn))
+  return (directory||[]).filter(r=>r.fn!==me&&!friends.includes(r.fn)&&!blockedEither.has(r.fn))
     .sort((a,b)=>((b.level===studentLevel)-(a.level===studentLevel))||a.name.localeCompare(b.name));
 }
 function discoverHtml(){
@@ -1237,7 +1313,7 @@ function discoverHtml(){
     const u=tutEsc(r.fn),n=tutEsc(r.name);
     const action=friendOut.includes(r.fn)?`<span class="fp-sent" title="Request sent, waiting for a reply">Sent ✓</span>`
       :`<button type="button" class="fp-add" data-add="${u}" title="${friendIn.includes(r.fn)?'Accept friend request':'Send friend request'}" aria-label="${friendIn.includes(r.fn)?'Accept friend request from':'Send friend request to'} ${n}">${friendIn.includes(r.fn)?'✓':'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg>'}</button>`;
-    return `<div class="fp-person"><div class="fp-who" title="${n} (@${u})"><span class="fp-name">${n}</span><span class="fp-user">@${u}</span></div>${levelShort(r.level)?`<span class="fp-level">${levelShort(r.level)}</span>`:''}${action}</div>`;
+    return `<div class="fp-person"><div class="fp-who" title="${n} (@${u})"><span class="fp-name">${n}</span><span class="fp-user">@${u}</span></div>${levelShort(r.level)?`<span class="fp-level">${levelShort(r.level)}</span>`:''}${action}<button type="button" class="fp-more" data-safety="${u}" title="Report or block" aria-label="Report or block ${n}">⋯</button></div>`;
   }).join('')}</div>`;
 }
 // Accounts made before Discover: asked once, with listing already ticked. Closing it without saving asks again next time.
@@ -1273,6 +1349,7 @@ function paintPanel(el,html){
   el.querySelectorAll('[data-ptab]').forEach(b=>b.onclick=()=>setPanelTab(b.dataset.ptab));
   el.querySelectorAll('[data-invite]').forEach(b=>b.onclick=openInviteModal);
   el.querySelectorAll('[data-listing]').forEach(b=>b.onclick=()=>openListingModal());
+  el.querySelectorAll('[data-safety]').forEach(b=>b.onclick=()=>openSafetyModal(b.dataset.safety));
   el.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>setFloatOpen(b.dataset.fold==='open'));
   el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.disabled=true;addFriend(b.dataset.add).then(()=>{el._html=null;renderFriendsPanel();});});
 }
@@ -3222,6 +3299,7 @@ function renderProfileSheet(body){
     <div class="js-friends"></div>
     <div class="add-friend-row"><input id="addFriendInp" placeholder="Friend's username" autocapitalize="none"><button id="addFriendBtn">Send request</button></div>
     <button type="button" class="invite-btn" id="inviteBtn">📨 Invite friends with a link</button>`;
+  if(!isInstalled())html+=`<button type="button" class="invite-btn js-install">📲 Install Stackle on this device</button>`;
   html+=`<button class="logout-btn" id="logoutBtn">Log out</button>`;
   body.innerHTML=html;
   renderStickerJournal('today');
@@ -3269,7 +3347,7 @@ function renderFriendSections(){
     let html='';
     if(frError)html+=`<div class="friend-empty">Friends are unavailable right now. Check your connection and reload.</div>`;
     if(friendIn.length)html+=`<div class="friend-sub">Requests for you</div>`+friendIn.map(fn=>
-      card(fn,'@'+tutEsc(fn)+' wants to be your friend',btn('accept',fn,'Accept','primary')+btn('remove',fn,'Decline'))).join('');
+      card(fn,'@'+tutEsc(fn)+' wants to be your friend',btn('accept',fn,'Accept','primary')+btn('remove',fn,'Decline')+btn('safety',fn,'Report / block'))).join('');
     if(friends.length){
       if(friendIn.length)html+=`<div class="friend-sub">Your friends</div>`;
       html+=friends.map(fn=>{
@@ -3285,6 +3363,7 @@ function renderFriendSections(){
     el.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
       const u=b.dataset.user;
       if(b.dataset.act==='view'){openFriendModal(u);return;}
+      if(b.dataset.act==='safety'){openSafetyModal(u);return;}
       b.disabled=true;
       (b.dataset.act==='accept'?acceptFriend(u):removeFriend(u)).then(ok=>{if(!ok)b.disabled=false;});
     });
@@ -3299,6 +3378,8 @@ async function addFriend(username){
   const u=username.trim().toLowerCase().replace(/^@/,'');
   if(!u)return false;
   if(u===currentUser.username){showToast("That's you!");return false;}
+  if(blockedByMe.includes(u)){showToast('You blocked this student. Unblock them in Settings first.');return false;}
+  if(blockedEither.has(u)){showToast("You can't send a request to this student.");return false;}
   if(friends.includes(u)){showToast(friendName(u)+' is already your friend!');return false;}
   if(friendOut.includes(u)){showToast('You already sent '+friendName(u)+' a request.');return false;}
   if(friendIn.includes(u))return acceptFriend(u); // they asked first
@@ -3352,14 +3433,164 @@ async function openFriendModal(username){
   html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;">Stickers</div><div class="stat-grid"><div class="stat-box"><span class="sv">${todayArr.length}</span><span class="sl">Today</span></div><div class="stat-box"><span class="sv">${weekArr.length}</span><span class="sl">This week</span></div><div class="stat-box"><span class="sv">${total}</span><span class="sl">All time</span></div></div>`;
   if(todayArr.length){html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin:12px 0 8px;">Today's stickers</div><div class="sticker-grid">`;todayArr.forEach(s=>{html+=`<div class="sticker-item ${s.rarity==='ultra'?'ultra':s.rarity==='rare'?'rare':''}">${tutEsc(s.emoji)}</div>`;});html+='</div>';}
   else html+=`<div class="empty-stickers">No stickers today yet.</div>`;
-  html+=`<div class="modal-actions"><button class="btn btn-ghost" id="mClose">Close</button><button class="btn btn-ghost" id="mUnfriend" style="color:var(--coral);">Remove friend</button></div>`;
+  html+=`<div class="modal-actions"><button class="btn btn-ghost" id="mClose">Close</button><button class="btn btn-ghost" id="mUnfriend" style="color:var(--coral);">Remove friend</button><button class="btn btn-ghost" id="mSafety">Report / block</button></div>`;
   openModal(html);
+  document.getElementById('mSafety').onclick=()=>openSafetyModal(username);
   const rm=document.getElementById('mUnfriend');let armed=false;
   rm.onclick=async()=>{ // two taps, so a friend isn't removed by accident
     if(!armed){armed=true;rm.textContent='Tap again to remove';return;}
     rm.disabled=true;
     if(await removeFriend(username)){closeModal();showToast('Friend removed.');}else rm.disabled=false;
   };
+}
+
+/* ---------- report and block ----------
+   blocks/{from}~{to}  {from,to,createdAt}                    hides both students from each other; no requests either way
+   reports/{id}        {from,about,reason,details,createdAt}  write-only: read them in the Firebase console */
+const REPORT_REASONS=['Bullying or harassment','Inappropriate name','Pretending to be someone else','An adult or stranger I do not know','Something else'];
+async function blockStudent(u){
+  const me=currentUser.username,id=me+'~'+u;
+  try{
+    if(CLOUD){
+      if(!blockedByMe.includes(u))await fbDb.collection('blocks').doc(id).set({from:me,to:u,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    }else{const all=loadLocalBlocks();all[id]={from:me,to:u};localStorage.setItem(LOCAL_BLOCK_KEY,JSON.stringify(all));}
+  }catch(e){showToast(friendErr(e));return false;}
+  const gone=await removeFriend(u); // ends the friendship and any request, either direction
+  friendsChanged();
+  return gone;
+}
+async function unblockStudent(u){
+  const id=currentUser.username+'~'+u;
+  try{
+    if(CLOUD)await fbDb.collection('blocks').doc(id).delete();
+    else{const all=loadLocalBlocks();delete all[id];localStorage.setItem(LOCAL_BLOCK_KEY,JSON.stringify(all));}
+  }catch(e){showToast(friendErr(e));return false;}
+  friendsChanged();
+  return true;
+}
+async function sendReport(about,reason,details){
+  const me=currentUser.username,r={from:me,about,reason,details:details.slice(0,500)};
+  try{
+    if(CLOUD)await fbDb.collection('reports').doc(me+'~'+about+'~'+Date.now()).set({...r,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    else{let all=[];try{all=JSON.parse(localStorage.getItem(LOCAL_REPORT_KEY)||'[]');}catch(e){}all.push(r);localStorage.setItem(LOCAL_REPORT_KEY,JSON.stringify(all));}
+  }catch(e){showToast(friendErr(e));return false;}
+  return true;
+}
+function openSafetyModal(u){
+  const name=tutEsc(friendName(u));
+  openModal(`<div class="modal-handle"></div><h3>Report or block ${name}</h3>
+    <div class="modal-note">@${tutEsc(u)} is not told that you reported or blocked them.</div>
+    <div class="field"><label for="rpReason">What is wrong? (for a report)</label><select id="rpReason"><option value="">Choose a reason</option>${REPORT_REASONS.map(r=>`<option>${r}</option>`).join('')}</select></div>
+    <div class="field"><label for="rpDetails">Details (optional)</label><textarea id="rpDetails" rows="3" maxlength="500"></textarea></div>
+    <label class="check-row"><input type="checkbox" id="rpBlock" checked><span>Also block them. You will no longer see each other in Friends or Discover.</span></label>
+    <div class="modal-note">If you are in danger or being threatened, tell a parent, teacher or the police.</div>
+    <div class="modal-actions"><button class="btn btn-accent" id="rpSend">Send report</button><button class="btn btn-ghost" id="rpOnly">Block only</button><button class="btn btn-ghost" id="mClose">Cancel</button></div>`);
+  const send=document.getElementById('rpSend'),only=document.getElementById('rpOnly');
+  const busy=v=>{send.disabled=only.disabled=v;};
+  send.onclick=async()=>{
+    const reason=document.getElementById('rpReason').value;
+    if(!reason){showToast('Choose a reason.');return;}
+    const also=document.getElementById('rpBlock').checked,details=document.getElementById('rpDetails').value.trim();
+    busy(true);
+    if(!await sendReport(u,reason,details)){busy(false);return;}
+    const blocked=also&&await blockStudent(u);
+    closeModal();showToast(blocked?'Report sent and student blocked.':also?'Report sent, but blocking failed. Try Block only.':'Report sent. Thank you.');
+  };
+  only.onclick=async()=>{busy(true);if(await blockStudent(u)){closeModal();showToast('Student blocked.');}else busy(false);};
+}
+function openBlockedModal(){
+  openModal(`<div class="modal-handle"></div><h3>Blocked students</h3>
+    ${blockedByMe.length?blockedByMe.map(u=>`<div class="blocked-row"><span>@${tutEsc(u)}</span><button type="button" class="friend-view-btn" data-unblock="${tutEsc(u)}">Unblock</button></div>`).join(''):'<div class="modal-note">You have not blocked anyone.</div>'}
+    <div class="modal-actions"><button class="btn btn-ghost" id="mClose">Close</button></div>`);
+  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{b.disabled=true;if(await unblockStudent(b.dataset.unblock))openBlockedModal();else b.disabled=false;});
+}
+
+/* ---------- password and account deletion ---------- */
+// Proves it is really the account owner; Firebase also demands this before a password change or deletion.
+async function confirmPassword(password){
+  if(!CLOUD){const u=loadAllUsers()[currentUser.username];if(!u||u.passwordHash!==hp(password))throw{code:'auth/wrong-password'};return;}
+  const user=fbAuth.currentUser;
+  await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email,password));
+}
+function openPasswordModal(){
+  openModal(`<div class="modal-handle"></div><h3>Change password</h3>
+    <div class="field"><label for="pwOld">Current password</label><input id="pwOld" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="pwAgain">New password again</label><input id="pwAgain" type="password" autocomplete="new-password"></div>
+    <div class="login-err" id="pwErr" role="alert"></div>
+    <div class="modal-actions"><button class="btn btn-accent" id="pwSave">Change password</button><button class="btn btn-ghost" id="mClose">Cancel</button></div>`);
+  const btn=document.getElementById('pwSave'),err=document.getElementById('pwErr');
+  btn.onclick=async()=>{
+    const old=document.getElementById('pwOld').value,nw=document.getElementById('pwNew').value,min=CLOUD?6:4;
+    if(!old){err.textContent='Enter your current password.';return;}
+    if(nw.length<min){err.textContent='The new password must be at least '+min+' characters.';return;}
+    if(nw!==document.getElementById('pwAgain').value){err.textContent='The new passwords do not match.';return;}
+    btn.disabled=true;err.textContent='';
+    try{
+      await confirmPassword(old);
+      if(CLOUD)await fbAuth.currentUser.updatePassword(nw);
+      else{const all=loadAllUsers();all[currentUser.username].passwordHash=hp(nw);saveAllUsers(all);}
+    }catch(e){err.textContent=cloudErr(e);btn.disabled=false;return;}
+    closeModal();showToast('Password changed.');
+  };
+}
+// Removes everything stored about the student. Reports they sent are kept for safety follow-up (see privacy.html).
+async function eraseAccountData(me){
+  if(!CLOUD){
+    const all=loadAllUsers();delete all[me.username];saveAllUsers(all);
+    const rel=loadLocalRelations();Object.keys(rel).forEach(k=>{if(rel[k].from===me.username||rel[k].to===me.username)delete rel[k];});localStorage.setItem(LOCAL_FR_KEY,JSON.stringify(rel));
+    const bl=loadLocalBlocks();Object.keys(bl).forEach(k=>{if(bl[k].from===me.username)delete bl[k];});localStorage.setItem(LOCAL_BLOCK_KEY,JSON.stringify(bl));
+    localStorage.removeItem('stackle_focus_'+me.username);
+    return;
+  }
+  const mine=async(col,field)=>{const snap=await fbDb.collection(col).where(field,'==',me.username).get(),refs=[];snap.forEach(d=>refs.push(fbDb.collection(col).doc(d.id)));await Promise.all(refs.map(r=>r.delete()));};
+  await mine('friendships','from');await mine('friendships','to');await mine('blocks','from');
+  await fbDb.collection('directory').doc(me.username).delete();
+  await statusRef(me.username).delete();
+  await profileRef(me.username).delete();
+  await fbDb.collection('users').doc(me.uid).delete();
+  await fbAuth.currentUser.delete();
+}
+function openDeleteAccountModal(){
+  openModal(`<div class="modal-handle"></div><h3>Delete my account</h3>
+    <div class="modal-note">This permanently deletes your schedule, tasks, notes, stickers, friends and Discover listing. It cannot be undone.</div>
+    <div class="field"><label for="delPass">Enter your password to confirm</label><input id="delPass" type="password" autocomplete="current-password"></div>
+    <div class="login-err" id="delErr" role="alert"></div>
+    <div class="modal-actions"><button class="btn btn-accent" id="delGo">Delete forever</button><button class="btn btn-ghost" id="mClose">Cancel</button></div>`);
+  const btn=document.getElementById('delGo'),err=document.getElementById('delErr'),cancel=document.getElementById('mClose');
+  btn.onclick=async()=>{
+    const pass=document.getElementById('delPass').value;
+    if(!pass){err.textContent='Enter your password.';return;}
+    btn.disabled=cancel.disabled=true;err.textContent='';
+    try{await confirmPassword(pass);}catch(e){err.textContent=cloudErr(e);btn.disabled=cancel.disabled=false;return;}
+    const me=currentUser;
+    // stop everything that writes, so nothing is recreated while we delete
+    stopBeat();clearInterval(friendsTimer);stopFriendships();clearTimeout(cloudTimer);cloudTimer=null;
+    if(unsubRemote){unsubRemote();unsubRemote=null;}
+    authBusy=true;currentUser=null;
+    try{await eraseAccountData(me);}
+    catch(e){
+      console.warn('Stackle account deletion failed',e);
+      currentUser=me;authBusy=false;
+      if(CLOUD)listenRemote();
+      startFriendships();friendsTimer=setInterval(renderFriendsPanel,10000);
+      showToast('Deletion did not finish. Check your connection and try again.');
+      return;
+    }
+    authBusy=false;
+    leaveToLogin();closeModal();
+    showToast('Your account has been deleted.');
+  };
+}
+// The account no longer exists (deleted on another device): leave without saving anything.
+async function accountGone(){
+  if(!currentUser)return;
+  stopBeat();clearInterval(friendsTimer);stopFriendships();clearTimeout(cloudTimer);cloudTimer=null;
+  if(unsubRemote){unsubRemote();unsubRemote=null;}
+  currentUser=null;
+  try{await fbAuth.signOut();}catch(e){}
+  leaveToLogin();closeModal();
+  showToast('This account has been deleted.');
 }
 
 /* =============================================
@@ -4745,6 +4976,13 @@ function openSettingsModal(){
 
     <button class="btn btn-ghost" id="setReplayTut" style="width:100%;margin:6px 0 4px;border:1px dashed var(--line-strong);">🎓 Replay setup tutorial</button>
     <div style="font-size:11.5px;color:var(--ink-faint);margin-bottom:10px;">${CLOUD?(STUDY_AI_ENABLED?'☁️ Your schedule, quizzes and stickers sync across devices. AI keys stay on this device only.':'☁️ Your schedule and stickers sync across devices.'):'💾 Cloud sync is off — data is saved in this browser only.'}</div>
+    <div class="account-box">
+      <div class="account-title">Account and privacy</div>
+      <button type="button" class="account-row" id="setPassword">🔑 Change password</button>
+      <button type="button" class="account-row" id="setBlocked">🚫 Blocked students${blockedByMe.length?' ('+blockedByMe.length+')':''}</button>
+      <a class="account-row" href="/privacy.html" target="_blank" rel="noopener">📄 Privacy policy and your data</a>
+      <button type="button" class="account-row danger" id="setDelete">🗑️ Delete my account</button>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-accent" id="setSave">Save</button>
       <button class="btn btn-ghost"  id="mClose">Cancel</button>
@@ -4776,6 +5014,9 @@ function openSettingsModal(){
     };
   });
 
+  document.getElementById('setPassword').onclick=openPasswordModal;
+  document.getElementById('setBlocked').onclick=openBlockedModal;
+  document.getElementById('setDelete').onclick=openDeleteAccountModal;
   document.getElementById('setReplayTut').onclick=()=>{closeModal();startTutorial(true);};
   document.getElementById('setSave').onclick=()=>{
     saveAiProvider(selectedProvider);
@@ -5223,10 +5464,24 @@ let loginMode='login';
 document.getElementById('ltLogin').onclick=()=>{
   loginMode='login';document.getElementById('ltLogin').classList.add('active');document.getElementById('ltSignup').classList.remove('active');
   document.getElementById('loginSubmit').textContent='Log in';document.getElementById('displayNameField').style.display='none';document.getElementById('loginErr').textContent='';
+  loginExtras(false);
 };
 document.getElementById('ltSignup').onclick=()=>{
   loginMode='signup';document.getElementById('ltSignup').classList.add('active');document.getElementById('ltLogin').classList.remove('active');
   document.getElementById('loginSubmit').textContent='Create account';document.getElementById('displayNameField').style.display='block';document.getElementById('loginErr').textContent='';
+  loginExtras(true);
+};
+function loginExtras(signup){
+  document.getElementById('signupAgree').hidden=!signup;
+  document.getElementById('privacyLink').hidden=signup;
+  document.getElementById('forgotBtn').hidden=signup;
+  document.getElementById('forgotHelp').hidden=true;
+}
+document.getElementById('forgotBtn').onclick=()=>{
+  const el=document.getElementById('forgotHelp');
+  el.textContent=CLOUD?'Email '+contactText()+' with your username. After checking it is really you, we will send you a temporary password. Change it in Settings once you are in.'
+    :'This copy saves accounts in this browser only, so a forgotten password cannot be reset.';
+  el.hidden=!el.hidden;
 };
 function enterApp(){
   document.getElementById('loginInvite').style.display='none';
@@ -5293,7 +5548,11 @@ const TUT_PRESETS=[
 ];
 const tutEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function tutorialActive(){return !!(currentUser&&ud&&ud.tutorialDone===false);}
+// Steps 1–3 can be folded into a small button so the calendar stays usable. Remembered on this device.
+const TUT_MIN_KEY='stackle_tut_min';
+function setTutMin(on){localStorage.setItem(TUT_MIN_KEY,on?'1':'0');renderTutorial();document.querySelector('#tutHost [data-act="min"],#tutHost [data-act="expand"]')?.focus({preventScroll:true});}
 function startTutorial(replay){
+  localStorage.removeItem(TUT_MIN_KEY);
   ud.tutorialDone=false;ud.tutorialStep=replay?0:(ud.tutorialStep||0);
   saveCurrentData();tutorialSync();
 }
@@ -5357,7 +5616,12 @@ function renderTutorial(){
     .tut-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;}
     .tut-done{list-style:none;margin:0 0 10px;padding:0;font-size:12.5px;color:var(--ink);}
     .tut-done li{padding:5px 8px;background:var(--mint-soft);border-radius:8px;margin-bottom:4px;}
-    .tut-hint{font-size:11.5px;color:var(--ink-faint);margin:0 0 8px;}`;
+    .tut-hint{font-size:11.5px;color:var(--ink-faint);margin:0 0 8px;}
+    .tut-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+    .tut-min{border:1px solid var(--line-strong);background:var(--card);border-radius:99px;padding:4px 11px;font-size:12px;font-weight:700;color:var(--ink-soft);}
+    .tut-pill{position:fixed;left:12px;bottom:calc(var(--nav-h) + var(--safe-b) + 10px);z-index:61;border:none;border-radius:99px;padding:11px 16px;
+      font-size:13px;font-weight:700;background:var(--coral);color:#fff;box-shadow:0 8px 24px rgba(31,42,68,.3);}
+    @media(min-width:900px){.tut-pill{left:auto;right:304px;bottom:44px;}} /* clear of the 280px sidebar and the legend */`;
     document.head.appendChild(st);
   }
   let host=document.getElementById('tutHost');
@@ -5415,7 +5679,10 @@ function renderTutorial(){
       <p>Your calendar is ready. Tap any empty slot to quick-add, drag blocks to move them, and finish focus sessions to earn stickers. Change anything later in Fixed Schedule, Tasks or ⚙️ Settings.</p>
       <button class="tut-primary" data-act="finish" style="width:100%;">Go to my calendar</button>`;
   }
-  host.innerHTML=(centered?'<div class="tut-dim"></div>':'')+`<div class="tut-card${centered?' center':''}">${inner}</div>`;
+  const folded=!centered&&localStorage.getItem(TUT_MIN_KEY)==='1';
+  if(!centered)inner=inner.replace(/<div class="tut-kicker">(.*?)<\/div>/,'<div class="tut-top"><div class="tut-kicker">$1</div><button type="button" class="tut-min" data-act="min" aria-label="Minimise setup">Minimise ▾</button></div>');
+  host.innerHTML=folded?`<button type="button" class="tut-pill" data-act="expand" aria-label="Show setup, step ${s} of 3">🎓 Setup ${s}/3 ▴</button>`
+    :(centered?'<div class="tut-dim"></div>':'')+`<div class="tut-card${centered?' center':''}">${inner}</div>`;
   host.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>openEditFSModal(null,TUT_PRESETS[b.dataset.preset].p));
   const lvSel=host.querySelector('#tutLevel'),disc=host.querySelector('#tutDiscover');
   if(lvSel){
@@ -5425,6 +5692,7 @@ function renderTutorial(){
   host.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.act;
     if(s===2)tutSaveHours();
+    if(a==='min'||a==='expand'){setTutMin(a==='min');return;}
     const inv=host.querySelector('#tutInvite');
     if(inv&&studentLevel&&(a==='next'||a==='skip')){if(!inv.checked)clearInvite();else if(a==='next')sendInvite();}
     if(a==='next')tutGo(s+1);
@@ -5478,7 +5746,14 @@ function setTheme(theme){
   if(theme==='dark')document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;
   document.querySelectorAll('.theme-toggle').forEach(b=>b.setAttribute('aria-pressed',String(theme==='dark')));
   try{localStorage.setItem('stackle_theme',theme);}catch(e){}
+  paintThemeColor();
 }
+// colour of the phone's status bar around the app
+function paintThemeColor(){
+  const m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.content=document.documentElement.dataset.theme==='dark'?'#1C2230':'#FFFFFF';
+}
+paintThemeColor();
 document.querySelectorAll('.theme-toggle').forEach(b=>{
   b.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'));
   b.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
@@ -5492,6 +5767,45 @@ document.getElementById('hideSleepBtn').onclick=()=>{
   else{viewStart=0;viewEnd=SLOTS;btn.textContent='🌙 Show sleep';}
   renderWeek();
 };
+
+// ── Installing to the home screen ──
+// Android and desktop Chrome/Edge hand us a prompt to show; iPhone has no such thing, so we explain the steps.
+let installPrompt=null;
+function isInstalled(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}
+function markInstalled(){document.documentElement.classList.add('installed');}
+if(isInstalled())markInstalled();
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
+window.addEventListener('appinstalled',()=>{installPrompt=null;markInstalled();showToast('Stackle is installed 🎉');});
+function installSteps(){
+  const ua=navigator.userAgent;
+  if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))
+    return ['Open this page in <b>Safari</b>.','Tap the <b>Share</b> button (square with an arrow). You may need to tap <b>⋯</b> first.','Choose <b>Add to Home Screen</b>, then <b>Add</b>.'];
+  if(/Android/.test(ua))
+    return ['Open this page in <b>Chrome</b>.','Tap the <b>⋮</b> menu.','Choose <b>Install app</b> or <b>Add to Home screen</b>.'];
+  return ['In <b>Chrome</b> or <b>Edge</b>, click the install icon in the address bar, or find <b>Install</b> in the browser menu.','In <b>Safari</b> on a Mac, choose <b>File → Add to Dock</b>.'];
+}
+async function installApp(){
+  if(installPrompt){
+    const p=installPrompt;installPrompt=null;
+    p.prompt();
+    return;
+  }
+  const steps=installSteps();
+  // the login screen sits above the modal layer, so there the steps unfold inside the card
+  if(document.getElementById('app').style.display==='none'){
+    const box=document.getElementById('loginInstallSteps');
+    box.innerHTML=steps.map(t=>`<li>${t}</li>`).join('');box.hidden=!box.hidden;
+    return;
+  }
+  openModal(`<div class="modal-handle"></div>
+    <h3>Install Stackle 📲</h3>
+    <ol class="install-steps">${steps.map(t=>`<li>${t}</li>`).join('')}</ol>
+    <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;">The installed app may ask you to log in again. Use the same username and password.</div>
+    <div class="modal-actions"><button class="btn btn-primary" id="mClose">Got it</button></div>`);
+  document.getElementById('mClose').onclick=closeModal;
+}
+document.addEventListener('click',e=>{if(e.target.closest('.js-install'))installApp();});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 // Show a demo login hint if no users exist
 window.addEventListener('load',()=>{

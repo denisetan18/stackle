@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stackle — Privacy policy and your data</title>
+<link rel="icon" type="image/png" href="/icon-192.png">
+<style>
+:root{--bg:#F4F6FA;--card:#fff;--ink:#1F2A44;--soft:#5B6478;--line:#E3E7EF;--link:#1F4A91;}
+@media(prefers-color-scheme:dark){:root{--bg:#12161F;--card:#1C2230;--ink:#E9ECF5;--soft:#B4BCCF;--line:#2D3446;--link:#B7D2FF;}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;line-height:1.65;font-size:15px;}
+main{max-width:720px;margin:0 auto;background:var(--card);padding:28px 22px 48px;}
+h1{font-size:25px;line-height:1.25;margin:8px 0 4px;} h2{font-size:18px;margin:28px 0 8px;}
+a{color:var(--link);} .when{color:var(--soft);font-size:13px;}
+.scroll{overflow-x:auto;} table{border-collapse:collapse;width:100%;font-size:13px;}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere;}
+</style>
+</head>
+<body>
+<main>
+<a href="/">← Back to Stackle</a>
+<h1>Privacy policy and your data</h1>
+<div class="when">Last updated 6 December 2026</div>
+
+<p>Stackle is a study planner for students. This page says what we keep, who can see it and how to delete it. Questions or requests: <b class="contact"><a href="mailto:stackle.productivity@gmail.com">stackle.productivity@gmail.com</a></b>.</p>
+
+<h2>What we collect</h2>
+<div class="scroll"><table>
+<tr><th>Data</th><th>Why</th><th>Who can see it</th></tr>
+<tr><td>Username and password</td><td>To log you in. The password is handled by Google Firebase; we cannot read it.</td><td>Username: see the rows below. Password: nobody.</td></tr>
+<tr><td>Display name and school level</td><td>So friends can recognise you</td><td>Any signed-in student who looks up your username, or who browses Discover if you are listed</td></tr>
+<tr><td>Your planner: tasks, deadlines, fixed schedule (which may include school, CCA or religious activities), notes, reminders and study settings</td><td>To build your study plan and sync it between your devices</td><td>You, and the people who run Stackle through the database</td></tr>
+<tr><td>Stickers, focus blocks and whether you are in a focus session</td><td>Rewards, rankings and the green "focusing" dot</td><td>You and friends you accepted</td></tr>
+<tr><td>Friend requests, friendships and blocks</td><td>To connect or separate students</td><td>The two students involved</td></tr>
+<tr><td>Reports you send: your username, the reported username, your reason and details</td><td>To deal with safety problems</td><td>Only the people who run Stackle</td></tr>
+</table></div>
+<p>We do not ask for your real email address, phone number, NRIC, location, contacts or photos. Stackle has no advertising and no analytics or tracking tools, and we do not sell your data.</p>
+
+<h2>Discover</h2>
+<p>Discover lists your display name, username and level to other signed-in students. It is switched on by default for new accounts, and you can untick it during setup or at any time under Settings. Anyone can create an account, and we do not check that they are a student. Only add people you know, and use Report or block if someone worries you.</p>
+
+<h2>Services we use</h2>
+<ul>
+<li><b>Google Firebase</b> stores accounts and data and handles log-in.</li>
+<li><b>Vercel</b> hosts the website.</li>
+<li><b>Google Fonts</b> and Google's script servers deliver fonts and the Firebase code.</li>
+</ul>
+<p>These companies receive technical details such as your IP address and browser type when your device connects, and may process data outside your country. If you choose to share an invite through WhatsApp or another app, that app's own policy applies.</p>
+
+<h2>Stored on your device</h2>
+<p>Your browser keeps you signed in and remembers choices such as dark mode, which panel tab you last used and any invite link you opened. Clearing your browser's site data removes these.</p>
+
+<h2>Children</h2>
+<p>If you are under 13, please ask a parent or guardian before creating an account. A parent or guardian can contact us to see, correct or delete their child's data.</p>
+
+<h2>How long we keep it, and deleting it</h2>
+<p>We keep your data while your account exists. To delete it, open <b>Settings → Delete my account</b> and enter your password. This removes your log-in, planner, stickers, profile, Discover listing, friendships and the list of students you blocked. It cannot be undone. Reports you sent, and blocks other students placed on your username, are kept so that safety problems can still be handled. You can ask us to remove those too. Copies in our providers' backups expire on their own schedules.</p>
+<p>If you cannot log in, email us from a parent's or your own address with your username. We will check that the account is yours before changing or deleting anything.</p>
+
+<h2>Your choices</h2>
+<p>You can ask for a copy of your data, ask us to correct it, or withdraw your consent by deleting your account. Contact us at <b class="contact"><a href="mailto:stackle.productivity@gmail.com">stackle.productivity@gmail.com</a></b>.</p>
+
+<h2>Security</h2>
+<p>Data travels over encrypted connections, and database rules limit what each account can read and change. No online service can promise perfect security. Use a password you do not use anywhere else.</p>
+
+<h2>Changes</h2>
+<p>If we change what we collect or share, we will update this page and its date, and tell you in the app for important changes.</p>
+</main>
+<script>
+// Keep this address the same as CONTACT_EMAIL in index.html.
+const CONTACT_EMAIL='stackle.productivity@gmail.com';
+if(CONTACT_EMAIL)document.querySelectorAll('.contact').forEach(el=>{el.innerHTML='';const a=document.createElement('a');a.href='mailto:'+CONTACT_EMAIL;a.textContent=CONTACT_EMAIL;el.appendChild(a);});
+</script>
+</body>
+</html>

@@ -1,3 +1,9 @@
 .DS_Store
 *.pdf
 *.docx
+node_modules/
+tools/package-lock.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+_localtest.html
+_cloudtest.html
