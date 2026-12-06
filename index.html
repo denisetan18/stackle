@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Stackle — Plan smart, study smarter</title>
-<meta name="description" content="Plan your week, focus with friends and collect stickers as you go.">
+<meta name="description" content="Plan your week, focus with friends and collect tomatoes as you go.">
 <!-- preview card shown when an invite link is shared (WhatsApp, Telegram…); these need full addresses -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Let's be productive together on Stackle ✨">
-<meta property="og:description" content="Plan your week, focus with friends and collect stickers as you go.">
+<meta property="og:description" content="Plan your week, focus with friends and collect tomatoes as you go.">
 <meta property="og:image" content="https://stackle-silk.vercel.app/invite-preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -550,7 +550,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
         <button class="dtb-tab" data-dtab="me">🏅 Me</button>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
-        <div class="stat-pill">🔥 <span id="streakValD">0</span> &nbsp;⭐ <span id="starValD">0</span></div>
+        <div class="stat-pill">🔥 <span id="streakValD">0</span> &nbsp;🍅 <span id="starValD">0</span></div>
         <button type="button" class="theme-toggle" aria-label="Dark mode" title="Switch between light and dark mode"><span class="t-sun">☀️</span><span class="t-moon">🌙</span></button>
         <button id="settingsBtnD" class="dtb-icon-btn">⚙️ Settings</button>
       </div>
@@ -633,7 +633,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
         <button class="top-nav-btn" id="nextBtn">›</button>
       </div>
       <div id="weekLabel" style="flex:1;"></div>
-      <div class="stat-pill">🔥 <span id="streakVal">0</span> &nbsp;⭐ <span id="starVal">0</span></div>
+      <div class="stat-pill">🔥 <span id="streakVal">0</span> &nbsp;🍅 <span id="starVal">0</span></div>
       <button type="button" class="theme-toggle" aria-label="Dark mode" title="Switch between light and dark mode"><span class="t-sun">☀️</span><span class="t-moon">🌙</span></button>
       <button id="settingsBtn">⚙️</button>
     </div>
@@ -707,9 +707,9 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
 
 <!-- STICKER POP -->
 <div id="stickerPop">
-  <span class="sp-emoji" id="spEmoji">🍎</span>
-  <div class="sp-title" id="spTitle">You earned a sticker!</div>
-  <div class="sp-sub" id="spSub">Keep going 🌟</div>
+  <span class="sp-emoji" id="spEmoji">🍅</span>
+  <div class="sp-title" id="spTitle">You earned a tomato!</div>
+  <div class="sp-sub" id="spSub">Keep going!</div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -725,9 +725,10 @@ const TASK_PALETTE=['#FF6B5B','#3FBF93','#8E7CC3','#F2B134','#FF9F5B','#B5651D',
 const uid=()=>'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); // unique across sessions/devices
 
 // Stickers
-const STICKERS_COMMON=['🍎','🍊','🍋','🍇','🍓','🍒','🍑','🥭','🌸','🌺','🌻','🌹','🌼','🌷','💐','🍀','🌈'];
-const STICKERS_RARE=['🦊','🐇','🐘','🦦','🐼','🐨','🦉','🐸','🦁','🐯','🦋','🐬','🦚','🦜','🐙'];
-const STICKERS_ULTRA=['💎','🌟','🔮','👑','✨','🎊','🏆','🌙','⚡'];
+// One sticker only: the tomato, earned for each finished 25-minute focus round (a Pomodoro).
+// Older accounts may still hold other emoji or 'rare'/'ultra' bonus stickers; they are ignored everywhere.
+const TOMATO='🍅';
+const tomatoesOf=arr=>(Array.isArray(arr)?arr:[]).filter(s=>s&&s.rarity==='common');
 
 function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
 function startOfDay(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
@@ -1109,7 +1110,7 @@ const INVITE_TEXT=[
   '',
   '📅 It plans your study time around school and CCA',
   '🟢 We can see when each other is focusing, so no more studying alone',
-  '🌟 Every focus session earns you a cute sticker',
+  '🍅 Every focus session earns you a tomato',
   '',
   'We got this 💪 Join me here 👇'
 ].join('\n');
@@ -1237,34 +1238,34 @@ function syncFriendWatchers(){
 }
 
 /* ---------- ranking ----------
-   A focus block is one finished 25-minute focus round; each one earns a "common" sticker.
-   Bonus stickers (rare / ultra) count towards the sticker total only. Weeks run Monday to today. */
+   A focus block is one finished 25-minute focus round; each one earns one tomato sticker, so blocks = tomatoes.
+   Weeks run Monday to today. */
 function focusStats(st){
   const now=new Date(),todayK=dateKey(now),monK=dateKey(mondayOf(now));
   const res={day:{blocks:0,stickers:0},week:{blocks:0,stickers:0}};
   Object.entries(st||{}).forEach(([k,arr])=>{
     if(k<monK||k>todayK||!Array.isArray(arr))return;
-    const blocks=arr.filter(s=>s.rarity==='common').length;
-    res.week.blocks+=blocks;res.week.stickers+=arr.length;
-    if(k===todayK){res.day.blocks+=blocks;res.day.stickers+=arr.length;}
+    const blocks=tomatoesOf(arr).length; // one tomato per finished round
+    res.week.blocks+=blocks;res.week.stickers+=blocks;
+    if(k===todayK){res.day.blocks+=blocks;res.day.stickers+=blocks;}
   });
   return res;
 }
 let rankMode=localStorage.getItem('stackle_rank_mode')==='week'?'week':'day';
 function setRankMode(m){rankMode=m;localStorage.setItem('stackle_rank_mode',m);renderFriendsPanel();}
-// You and your friends, most focus blocks first; stickers break ties; equal scores share a place.
+// You and your friends, most focus blocks first; equal scores share a place.
 function focusRanking(mode){
   const rows=friends.map(fn=>({fn,name:friendName(fn),on:isFocusing(fn),...focusStats((friendProfile(fn)||{}).stickers)[mode]}));
   rows.push({fn:currentUser.username,name:'You',me:true,on:false,...focusStats(stickers)[mode]});
-  rows.sort((a,b)=>(b.blocks-a.blocks)||(b.stickers-a.stickers)||a.name.localeCompare(b.name));
-  rows.forEach((r,i)=>{const p=rows[i-1];r.rank=p&&p.blocks===r.blocks&&p.stickers===r.stickers?p.rank:i+1;});
+  rows.sort((a,b)=>(b.blocks-a.blocks)||a.name.localeCompare(b.name));
+  rows.forEach((r,i)=>{const p=rows[i-1];r.rank=p&&p.blocks===r.blocks?p.rank:i+1;});
   return rows;
 }
 function rankRow(r){
-  const place=r.blocks||r.stickers?(['🥇','🥈','🥉'][r.rank-1]||r.rank+'.'):'–';
-  return `<button type="button" class="fp-row${r.me?' me':''}" data-friends title="${tutEsc(r.name)}${r.me||!friendLevel(r.fn)?'':' ('+friendLevel(r.fn)+')'}: ${r.blocks} focus block${r.blocks!==1?'s':''}, ${r.stickers} sticker${r.stickers!==1?'s':''}">
+  const place=r.blocks?(['🥇','🥈','🥉'][r.rank-1]||r.rank+'.'):'–';
+  return `<button type="button" class="fp-row${r.me?' me':''}" data-friends title="${tutEsc(r.name)}${r.me||!friendLevel(r.fn)?'':' ('+friendLevel(r.fn)+')'}: ${r.blocks} tomato${r.blocks!==1?'es':''}">
     <span class="fp-rank">${place}</span><span class="fp-name">${tutEsc(r.name)}</span>${r.on?'<span class="focus-dot" title="Online: in a focus session" aria-label="online, in a focus session"></span>':''}
-    <span class="fp-score"><b>${r.blocks}</b> 🍅 · ${r.stickers} ⭐</span></button>`;
+    <span class="fp-score"><b>${r.blocks}</b> 🍅</span></button>`;
 }
 function rankHtml(limit){
   const rows=focusRanking(rankMode);
@@ -1919,42 +1920,35 @@ function runScheduler(){
    ============================================= */
 function todayFocusRounds(){
   // one common sticker is awarded per finished focus round, so manual "log as done" never counts here
-  return (stickers[dateKey(new Date())]||[]).filter(s=>s.rarity==='common').length;
+  return tomatoesOf(stickers[dateKey(new Date())]).length;
 }
-function awardSticker(rarity,reason){
+function awardSticker(reason){
   const k=dateKey(new Date());
   if(!stickers[k])stickers[k]=[];
-  let emoji;
-  if(rarity==='common')emoji=pick(STICKERS_COMMON);
-  else if(rarity==='rare')emoji=pick(STICKERS_RARE);
-  else emoji=pick(STICKERS_ULTRA);
-  stickers[k].push({emoji,rarity});
-  showStickerPop(emoji,rarity,reason);
+  stickers[k].push({emoji:TOMATO,rarity:'common'});
+  showStickerPop(reason);
   updateStats();
   saveCurrentData();
   renderFriendsPanel();
-  return emoji;
 }
-function showStickerPop(emoji,rarity,reason){
+function showStickerPop(reason){
   const pop=document.getElementById('stickerPop');
-  document.getElementById('spEmoji').textContent=emoji;
-  const labels={common:'You earned a sticker!',rare:'🎉 Rare sticker!',ultra:'✨ Ultra rare!!'};
-  document.getElementById('spTitle').textContent=labels[rarity]||'Sticker!';
+  document.getElementById('spEmoji').textContent=TOMATO;
+  document.getElementById('spTitle').textContent='You earned a tomato!';
   document.getElementById('spSub').textContent=reason||'Keep going!';
   pop.classList.add('show');
   setTimeout(()=>pop.classList.remove('show'),2200);
 }
 function checkDayMilestones(){
   const done=todayFocusRounds();
-  // 4 focus rounds → rare sticker once
-  if(done===4)awardSticker('rare','2 hours studied today! 🔥');
-  // 8 focus rounds → ultra sticker once
-  if(done===8)awardSticker('ultra','4 hours studied today!! 🏆');
+  // milestones are cheered, but earn no extra stickers: one tomato per round, always
+  if(done===4)setTimeout(()=>showToast('🔥 2 hours of focus today!'),2400);
+  if(done===8)setTimeout(()=>showToast('🏆 4 hours of focus today!!'),2400);
 }
-function totalStickerCount(){return Object.values(stickers).reduce((s,a)=>s+a.length,0);}
+function totalStickerCount(){return Object.values(stickers).reduce((s,a)=>s+tomatoesOf(a).length,0);}
 function thisWeekStickers(){
   const ws=dateKey(weekStart),we=dateKey(addDays(weekStart,6));
-  return Object.entries(stickers).filter(([k])=>k>=ws&&k<=we).flatMap(([,v])=>v).length;
+  return Object.entries(stickers).filter(([k])=>k>=ws&&k<=we).flatMap(([,v])=>tomatoesOf(v)).length;
 }
 
 /* =============================================
@@ -2326,7 +2320,7 @@ function openBlockSheet(a){
     const durLabel = a.len*30<60 ? (a.len*30)+'-min' : (((a.len*30)/60)%1===0?((a.len*30)/60):((a.len*30)/60).toFixed(1))+'-hour';
     body+=`<div style="background:var(--sun-soft);border-radius:12px;padding:14px;margin-bottom:12px;text-align:center;">
       <div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;">READY TO FOCUS?</div>
-      <div style="font-size:13px;color:var(--ink-soft);line-height:1.5;">Pomodoro style: <b>25 min focus + 5 min break</b>, ${a.len-done} round${a.len-done!==1?'s':''} in this block. Earn a ⭐ sticker for every 25 minutes, and a 20-min long break after 4 rounds. Stay on the focus screen to keep your progress.</div>
+      <div style="font-size:13px;color:var(--ink-soft);line-height:1.5;">Pomodoro style: <b>25 min focus + 5 min break</b>, ${a.len-done} round${a.len-done!==1?'s':''} in this block. Earn a 🍅 tomato for every 25 minutes, and a 20-min long break after 4 rounds. Stay on the focus screen to keep your progress.</div>
     </div>
     <button class="btn btn-accent" id="bsStartFocus">🎯 Start focus session</button>`;
   } else if(isPast){
@@ -2522,18 +2516,17 @@ function pomoRender(msg){
 function completePomodoro(a){
   // one 25-min round = one 30-min unit of this block (keyed by assignment id, so it can't leak onto another block)
   markNextUnitDone(a);
-  const emoji=awardSticker('common','25 minutes of focus! 🎉');
+  awardSticker('25 minutes of focus! 🎉');
   checkDayMilestones();
   renderWeek();saveCurrentData();
-  return emoji;
 }
 function pomoPhaseDone(){
   clearInterval(timerInterval);
   pomoSignal();
   if(pomo.phase==='focus'){
     pomo.done++;
-    const emoji=completePomodoro(pomo.a);
-    const earned=`⭐ You earned a sticker ${emoji||''} for 25 minutes of focus!`;
+    completePomodoro(pomo.a);
+    const earned=`🍅 You earned a tomato for 25 minutes of focus!`;
     const left=pomo.total-pomo.done;
     if(pomo.done%POMO_ROUNDS===0){
       pomoStart('long',`🎉 <b>Congratulations!</b> You kept your focus for ${POMO_ROUNDS} rounds in a row (2 hours). Time for a 20-minute long break.<br>${earned}`);
@@ -2616,7 +2609,7 @@ function checkBlockStartPrompt(){
       <div style="min-width:0;"><div style="font-size:16px;font-weight:800;">Time to study!</div>
       <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
       <div style="font-size:12px;color:var(--ink-soft);">${ph?ph+' · ':''}${blockRange(a)}</div></div></div>
-    <div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px;line-height:1.5;">Start a <b>25-minute focus session</b>, then a 5-minute break — ${rounds} round${rounds!==1?'s':''} in this block. Earn a ⭐ sticker for every 25 minutes!</div>
+    <div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px;line-height:1.5;">Start a <b>25-minute focus session</b>, then a 5-minute break — ${rounds} round${rounds!==1?'s':''} in this block. Earn a 🍅 tomato for every 25 minutes!</div>
     <div class="pp-row"><button class="pp-go" id="pomoPromptStart">🎯 Start focus session</button><button class="pp-no" id="pomoPromptNo">Not now</button></div>
     ${canAsk?'<button id="pomoPromptNotify" style="border:none;background:none;color:var(--lav);font-size:11.5px;font-weight:700;cursor:pointer;margin-top:8px;padding:0;">🔔 Also notify me when this tab is in the background</button>':''}`;
   document.body.appendChild(el);
@@ -3322,15 +3315,15 @@ function setJournalNav(mode){
 function renderStickerJournal(mode){
   const el=document.getElementById('stickerJournalContent');if(!el)return;
   const today=new Date(),todayK=dateKey(today);
-  let entries=Object.entries(stickers).sort(([a],[b])=>b.localeCompare(a));
+  let entries=Object.entries(stickers).map(([k,a])=>[k,tomatoesOf(a)]).filter(([,a])=>a.length).sort(([a],[b])=>b.localeCompare(a));
   if(mode==='today')entries=entries.filter(([k])=>k===todayK);
   else if(mode==='week'){const ws=dateKey(mondayOf(today)),we=dateKey(addDays(mondayOf(today),6));entries=entries.filter(([k])=>k>=ws&&k<=we);}
-  if(!entries.length){el.innerHTML=`<div class="empty-stickers">No stickers yet.<br>Complete study blocks to earn some! 🌟</div>`;return;}
+  if(!entries.length){el.innerHTML=`<div class="empty-stickers">No tomatoes yet.<br>Finish a 25-minute focus session to earn one! 🍅</div>`;return;}
   let html='';
   entries.forEach(([k,arr])=>{
     const label=k===todayK?'Today':parseDate(k).toLocaleDateString('en-SG',{weekday:'short',day:'numeric',month:'short'});
-    html+=`<div class="sticker-day-group"><div class="sticker-day-label">${label} · ${arr.length} sticker${arr.length!==1?'s':''}</div><div class="sticker-grid">`;
-    arr.forEach(s=>{html+=`<div class="sticker-item ${s.rarity==='ultra'?'ultra':s.rarity==='rare'?'rare':''}" title="${s.rarity}">${s.emoji}</div>`;});
+    html+=`<div class="sticker-day-group"><div class="sticker-day-label">${label} · ${arr.length} 🍅</div><div class="sticker-grid">`;
+    arr.forEach(()=>{html+=`<div class="sticker-item">${TOMATO}</div>`;});
     html+='</div></div>';
   });
   el.innerHTML=html;
@@ -3352,7 +3345,7 @@ function renderFriendSections(){
       if(friendIn.length)html+=`<div class="friend-sub">Your friends</div>`;
       html+=friends.map(fn=>{
         const st=focusStats((friendProfile(fn)||{}).stickers);
-        return card(fn,`@${tutEsc(fn)} · focus blocks: ${st.day.blocks} today, ${st.week.blocks} this week<br>${st.day.stickers} ⭐ today`,
+        return card(fn,`@${tutEsc(fn)} · focus blocks: ${st.day.blocks} today, ${st.week.blocks} this week`,
           btn('view',fn,'View 📖'),isFocusing(fn)?'<span class="focus-dot" title="Online: in a focus session"></span>':'');
       }).join('');
     }
@@ -3424,15 +3417,15 @@ async function openFriendModal(username){
       <div class="friend-avatar" style="width:44px;height:44px;font-size:20px;">${tutEsc((fu?fu.displayName||username:username)[0].toUpperCase())}</div>
       <div><div style="font-size:18px;font-weight:700;">${tutEsc(fu?fu.displayName||username:username)}</div><div style="color:var(--ink-soft);font-size:12.5px;">@${tutEsc(username)}${friendLevel(username)?' · '+friendLevel(username):''}</div></div>
     </div>`;
-  const todayArr=fS[todayK]||[];
+  const todayArr=tomatoesOf(fS[todayK]);
   const wS=dateKey(mondayOf(new Date()));
-  const weekArr=Object.entries(fS).filter(([k])=>k>=wS).flatMap(([,v])=>v);
-  const total=Object.values(fS).reduce((s,a)=>s+a.length,0);
+  const weekArr=Object.entries(fS).filter(([k])=>k>=wS).flatMap(([,v])=>tomatoesOf(v));
+  const total=Object.values(fS).reduce((s,a)=>s+tomatoesOf(a).length,0);
   const fstat=focusStats(fS);
   html+=`<div style="font-size:13px;font-weight:600;margin-bottom:10px;">🍅 Focus blocks: ${fstat.day.blocks} today · ${fstat.week.blocks} this week</div>`;
-  html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;">Stickers</div><div class="stat-grid"><div class="stat-box"><span class="sv">${todayArr.length}</span><span class="sl">Today</span></div><div class="stat-box"><span class="sv">${weekArr.length}</span><span class="sl">This week</span></div><div class="stat-box"><span class="sv">${total}</span><span class="sl">All time</span></div></div>`;
-  if(todayArr.length){html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin:12px 0 8px;">Today's stickers</div><div class="sticker-grid">`;todayArr.forEach(s=>{html+=`<div class="sticker-item ${s.rarity==='ultra'?'ultra':s.rarity==='rare'?'rare':''}">${tutEsc(s.emoji)}</div>`;});html+='</div>';}
-  else html+=`<div class="empty-stickers">No stickers today yet.</div>`;
+  html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;">Tomatoes 🍅</div><div class="stat-grid"><div class="stat-box"><span class="sv">${todayArr.length}</span><span class="sl">Today</span></div><div class="stat-box"><span class="sv">${weekArr.length}</span><span class="sl">This week</span></div><div class="stat-box"><span class="sv">${total}</span><span class="sl">All time</span></div></div>`;
+  if(todayArr.length){html+=`<div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin:12px 0 8px;">Today's tomatoes</div><div class="sticker-grid">`;todayArr.forEach(()=>{html+=`<div class="sticker-item">${TOMATO}</div>`;});html+='</div>';}
+  else html+=`<div class="empty-stickers">No tomatoes today yet.</div>`;
   html+=`<div class="modal-actions"><button class="btn btn-ghost" id="mClose">Close</button><button class="btn btn-ghost" id="mUnfriend" style="color:var(--coral);">Remove friend</button><button class="btn btn-ghost" id="mSafety">Report / block</button></div>`;
   openModal(html);
   document.getElementById('mSafety').onclick=()=>openSafetyModal(username);
