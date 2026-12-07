@@ -21,6 +21,13 @@ service cloud.firestore {
         || exists(/databases/$(db)/documents/blocks/$(b + '~' + a));
     }
 
+    function validParentView() {
+      return request.resource.data.keys().hasOnly(['owner', 'dataJson', 'updatedAt'])
+        && request.resource.data.owner == me()
+        && request.resource.data.dataJson is string
+        && request.resource.data.dataJson.size() <= 300000;
+    }
+
     // A student's own planner data: only that student.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
@@ -88,6 +95,14 @@ service cloud.firestore {
         && request.resource.data.to != me()
         && id == request.resource.data.from + '~' + request.resource.data.to;
       allow delete: if signedIn() && resource.data.from == me();
+    }
+
+    // View-only parent calendar. The document id is a long random secret: holding it is the permission to read.
+    match /parentViews/{token} {
+      allow get: if true;
+      allow create: if signedIn() && token.size() >= 40 && validParentView();
+      allow update: if signedIn() && resource.data.owner == me() && validParentView();
+      allow delete: if signedIn() && (resource == null || resource.data.owner == me());
     }
 
     // Reports can only be sent. Nobody can read them from the app; use the Firebase console.

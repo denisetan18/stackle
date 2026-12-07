@@ -17,6 +17,7 @@ Check them against each form's current wording before submitting, and update thi
 - Data is encrypted in transit: yes.
 - Users can delete their account in the app: yes (Settings -> Delete my account).
 - Data shared with third parties: only service providers (Google Firebase, Vercel, Google Fonts).
+- Optional view-only parent link (student turns it on): name, tasks, schedule and study numbers, readable by anyone with the link.
 - Other users can see: display name, username and level; accepted friends also see stickers and focus status.
 - Privacy policy URL: https://stackle-silk.vercel.app/privacy.html
 - Google Play also asks for a web link where users can request deletion: use the privacy policy URL.

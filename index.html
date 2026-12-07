@@ -68,6 +68,7 @@ input,select,textarea{font-family:inherit;color:var(--ink);}
 .login-help{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--ink-soft);}
 .login-legal{margin-top:14px;text-align:center;font-size:11.5px;line-height:1.5;color:var(--ink-faint);}
 .login-legal a{color:var(--ink-soft);font-weight:600;}
+#prText{display:block;width:100%;box-sizing:border-box;margin-bottom:10px;border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.5 inherit;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;}
 .modal-note{font-size:13px;color:var(--ink-soft);line-height:1.5;margin-bottom:12px;}
 .account-box{margin:12px 0;border-top:1px solid var(--line);padding-top:12px;}
 .account-title{font-size:12px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;}
@@ -387,9 +388,17 @@ textarea.notes-ta:focus{outline:2px solid var(--sun);}
   box-shadow:0 6px 24px rgba(63,191,147,0.45);display:none;margin-bottom:16px;}
 .fo-complete-btn.show{display:block;}
 .fo-dots{display:flex;gap:8px;justify-content:center;margin:-18px 0 22px;flex-wrap:wrap;}
-.fo-dots span{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,0.18);}
-.fo-dots span.on{background:var(--mint);}
-.fo-dots span.cur{background:var(--sun);box-shadow:0 0 0 3px rgba(255,200,87,0.25);}
+.fo-dots span{font-size:32px;line-height:1.1;filter:grayscale(1);opacity:.35;}
+.fo-dots span.cur{opacity:.7;filter:grayscale(1) drop-shadow(0 0 7px rgba(255,200,87,.95));}
+.fo-dots span.on{filter:none;opacity:1;}
+#focusOverlay{overflow-y:auto;justify-content:safe center;}
+.fo-away{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(150,30,30,.96);color:#fff;}
+.fo-away[hidden],.fo-jot[hidden],.fo-jot-btn[hidden]{display:none;}
+.fo-away b{font-size:96px;line-height:1.1;font-variant-numeric:tabular-nums;}
+.fo-jot-btn{border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;margin-bottom:14px;}
+.fo-jot{width:min(420px,100%);background:rgba(255,255,255,.1);border-radius:14px;padding:14px;margin-bottom:14px;color:#fff;font-size:13px;line-height:1.5;flex-shrink:0;}
+.fo-jot textarea{width:100%;box-sizing:border-box;margin:8px 0;border:none;border-radius:10px;padding:10px;font:inherit;background:#fff;color:#1F2A44;}
+.fo-jot button{border:none;border-radius:10px;padding:10px 16px;font-weight:800;background:var(--sun);color:#1F2A44;}
 .fo-msg{max-width:420px;font-size:13.5px;line-height:1.55;color:#fff;background:rgba(63,191,147,0.18);border:1px solid rgba(63,191,147,0.4);border-radius:12px;padding:12px 16px;margin-bottom:22px;}
 .fo-skip-btn{border:none;border-radius:12px;padding:13px 30px;font-size:15px;font-weight:800;background:rgba(255,255,255,0.92);color:#2D1F5E;cursor:pointer;margin-bottom:14px;}
 .fo-exit-btn{border:none;background:rgba(255,255,255,0.08);border-radius:10px;padding:11px 24px;
@@ -693,7 +702,18 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
     <div class="fo-timer-label" id="foLabel">minutes of focus remaining</div>
     <div class="fo-dots" id="foDots"></div>
     <div class="fo-msg" id="foMsg" style="display:none;"></div>
-    <div class="fo-warn" id="foWarn">⚠️ You left the screen — this 25-minute round restarted. Stay on this screen to keep your progress!</div>
+    <div class="fo-warn" id="foWarn">⚠️ You were away for more than 10 seconds, so this 25-minute round restarted.</div>
+    <button type="button" class="fo-jot-btn" id="foJotBtn" aria-expanded="false">📝 Need to do something outside Stackle?</button>
+    <div class="fo-jot" id="foJot" hidden>
+      <b>Park it here and stay focused.</b> It's only 25 minutes. Do it in your 5-minute break.
+      <textarea id="foJotText" rows="2" maxlength="300" placeholder="e.g. reply Mum, charge calculator" aria-label="Thing to do during your break"></textarea>
+      <button type="button" id="foJotSave">Save for my break</button>
+    </div>
+    <div class="fo-away" id="foAway" role="alert" hidden>
+      <div style="font-size:24px;font-weight:800;">⚠️ Come back to Stackle!</div>
+      <b id="foAwayNum">10</b>
+      <div>seconds before this 25-minute round restarts</div>
+    </div>
     <button class="fo-skip-btn" id="foSkip" style="display:none;">Skip break →</button>
     <button class="fo-exit-btn" id="foExit">Exit (rounds you finished are saved)</button>
   </div>
@@ -807,6 +827,7 @@ function emptyUserData(){
     variableTasks:[],fixedSchedules:[],assignments:[],completedSlotsArr:[],stickers:{},
     weeklyChecklist:[],dailyChecklist:[],notes:'',dayReminders:{},
     practiceQuizHistory:{},
+    missedUnits:{},parentToken:'', // for the weekly parent report
     settings:{schoolDayCapHours:2,nonSchoolDayCapHours:4,studentLevel:'',discoverable:true,discoverSeen:false}, // students are listed in Discover unless they untick it
     tutorialDone:false,tutorialStep:0, // false => show the first-time guided setup. Older accounts have no flag, so they skip it.
   };
@@ -915,13 +936,14 @@ async function startCloudSession(user){
   try{ud=JSON.parse(d.dataJson)||emptyUserData();}catch(e){ud=emptyUserData();}
   lastRemoteTs=d.updatedAt||0;
   lastSeenJson=d.dataJson;
-  lastProfileJson='';
+  lastProfileJson='';lastParentJson='';
   hydrateState();
   collectUserData();
   lastSavedJson=lastSyncedJson=JSON.stringify(ud);
   listenRemote();
   publishProfile();
   publishStickers();
+  publishParentView();
   return null;
 }
 function collectUserData(){
@@ -935,6 +957,7 @@ function collectUserData(){
   ud.assignments=assignments;
   ud.settings={schoolDayCapHours,nonSchoolDayCapHours,studentLevel,discoverable,discoverSeen};
   ud.practiceQuizHistory=practiceQuizHistory;
+  ud.missedUnits=missedUnits;ud.parentToken=parentToken;
   // ud.notes is kept current by the notes textareas' input listeners
   return ud;
 }
@@ -970,6 +993,7 @@ async function pushCloud(){
     // update, not set: it must fail if the account was deleted on another device
     await fbDb.collection('users').doc(currentUser.uid).update({dataJson:json,deviceId:DEVICE_ID,updatedAt:ts});
     publishStickers(); // handles its own errors, so it never holds up the main sync
+    publishParentView();
   }catch(e){
     lastSyncedJson=prevSynced;lastRemoteTs=prevTs;lastSeenJson=prevSeen;
     if(e&&e.code==='not-found'){accountGone();return;}
@@ -1392,6 +1416,7 @@ function hydrateState(){
   dailyChecklist=ud.dailyChecklist||[];
   dayReminders=ud.dayReminders||{};
   practiceQuizHistory=ud.practiceQuizHistory||{};
+  missedUnits=ud.missedUnits||{};parentToken=ud.parentToken||'';
   const s=ud.settings||{};
   schoolDayCapHours=s.schoolDayCapHours||2;
   nonSchoolDayCapHours=s.nonSchoolDayCapHours||4;
@@ -1409,6 +1434,8 @@ let stickers={}; // dateKey -> [{emoji,rarity}]
 let weeklyChecklist=[],dailyChecklist=[],dayReminders={};
 let practiceQuizHistory={}; // "{subjectKey}-{itemId}" -> [{id,date,score,confidence,questions,userAnswers,notes}, ...]
 let schoolDayCapHours=2,nonSchoolDayCapHours=4;
+let missedUnits={}; // dateKey -> planned 30-min units that passed without being done
+let parentToken=''; // secret part of the view-only parent link; '' = no link
 let studentLevel=''; // '' | 'sec1' | 'sec2' | 'sec3' | 'sec4-5' — filters which syllabus subjects are shown
 let discoverable=false; // listed under Discover; the default choice for everyone
 let discoverSeen=false; // the student has had the chance to untick it (older accounts get a one-time window)
@@ -1436,7 +1463,7 @@ function gridForDate(ds,asgn){
   asgn.filter(a=>a.date===ds).forEach(a=>{for(let i=a.startSlot;i<Math.min(SLOTS,slotAfter(blockEndMin(a)));i++)tx[i]=a;});
   return{fx,tx};
 }
-function dayLoad(tx){let c=0;for(let i=0;i<tx.length;i++)if(tx[i])c++;return c;}
+function dayLoad(tx){let c=0;for(let i=0;i<tx.length;i++)if(tx[i]&&!tx[i].event)c++;return c;} // events take time but aren't study
 function schoolFloor(ds){
   const dow=dayIdx(ds);let f=0;
   fixedSchedules.forEach(fs=>{
@@ -1661,7 +1688,11 @@ function blocksToKeep(old){
   const now=new Date(),todayK=dateKey(now),nowMin=now.getHours()*60+now.getMinutes();
   return old.filter(a=>{
     const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return false;
-    const done=countDone(a);if(!done&&!a.manual)return false;
+    if(t.type==='event')return false; // rebuilt from the event itself by eventBlocks()
+    const done=countDone(a);
+    // remember study that was planned but not done, so the weekly report stays honest after a rebuild
+    if(done<a.len&&(a.date<todayK||(a.date===todayK&&blockEndMin(a)<=nowMin)))missedUnits[a.date]=(missedUnits[a.date]||0)+(a.len-done);
+    if(!done&&!a.manual)return false;
     if(t.type==='exam'&&a.chapterId&&Array.isArray(t.chapters)){
       const i=t.chapters.findIndex(c=>c.cid===a.chapterId);
       if(i<0)return false; // that chapter was deleted
@@ -1901,14 +1932,23 @@ function scheduleFollowUp(task,chIdx,rating){
   if(wend<today)wend=today;
   return placeChunk(task,assignments,len,today,wend,{sessionIndex:chIdx,chapterId:c.cid,followUp:true,phase,overdue:false}); // extra session: not counted against the plan
 }
+// "Others" entries (birthday party, outing…) are one block at the time the student chose: no study, no focus session.
+function eventBlocks(){
+  return variableTasks.filter(t=>t.type==='event').map(t=>{
+    const sm=timeToMin(t.startTime||'18:00'),em=timeToMin(t.endTime||'19:00'),off=sm%30,startSlot=Math.floor(sm/30);
+    const len=Math.max(1,Math.min(SLOTS-startSlot,Math.ceil((em-sm)/30)));
+    return Object.assign({id:'ev_'+t.id,taskId:t.id,date:t.dueDate,startSlot,len,event:true,manual:true},off?{off}:{});
+  });
+}
 function runScheduler(){
   variableTasks.forEach(tagChapters);
-  assignments=blocksToKeep(assignments);lastUnscheduled=[];lastCompressed=[];
+  assignments=blocksToKeep(assignments).concat(eventBlocks());lastUnscheduled=[];lastCompressed=[];
   const today=startOfDay(new Date());
   [...variableTasks].sort((a,b)=>{
     const dc=a.dueDate.localeCompare(b.dueDate);
     return dc||((a.priority||99)-(b.priority||99));
   }).forEach(t=>{
+    if(t.type==='event')return;
     const r=t.type==='exam'?scheduleExam(t,assignments,today):scheduleRegular(t,assignments,today);
     lastUnscheduled.push(...r);
   });
@@ -2221,6 +2261,7 @@ function makeTaskBlock(a,layout){
   // on the calendar. Uses plain mouse events (not HTML5 drag) so it doesn't conflict with
   // the block's own drag-to-reposition behaviour above.
   const handle=el.querySelector('.resize-handle');
+  if(a.event){handle.remove();el.title=t.name;return el;}
   handle.draggable=false;
   handle.addEventListener('mousedown',ev=>{
     ev.preventDefault();ev.stopPropagation();
@@ -2259,6 +2300,10 @@ function handleDrop(pl,ds,col,e){
     // overlapping blocks are rendered side-by-side rather than being blocked outright.
     if(a.date!==ds||slot!==Math.round(blockStartMin(a)/30)){a.date=ds;a.startSlot=slot;delete a.off;a.manual=true;} // dragging snaps to the half hour
     const due=variableTasks.find(t=>t.id===a.taskId);a.overdue=due?(parseDate(ds)>parseDate(due.dueDate)):false;
+    if(due&&due.type==='event'){
+      const dur=timeToMin(due.endTime)-timeToMin(due.startTime),sm=Math.min(blockStartMin(a),1439-dur);
+      due.dueDate=ds;due.startTime=minLabel(sm);due.endTime=minLabel(sm+dur);a.overdue=false;runScheduler();
+    }
     saveCurrentData();renderWeek();showToast('Moved to '+fmtShort(parseDate(ds))+' at '+minLabel(blockStartMin(a)));
   }else if(pl.kind==='fixed'){
     const fs=fixedSchedules.find(x=>x.id===pl.id);if(!fs)return;
@@ -2286,6 +2331,7 @@ function handleDrop(pl,ds,col,e){
    ============================================= */
 function openBlockSheet(a){
   const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return;
+  if(t.type==='event'){openEventSheet(t);return;}
   const now=new Date(),blockDate=parseDate(a.date);
   const isToday=dateKey(now)===a.date;
   const sMin=blockStartMin(a),eMin=blockEndMin(a);
@@ -2384,6 +2430,14 @@ function findQuizAttemptForAssignment(a){
   return ch.quizHistory.find(qa=>qa.id===a.quizAttemptId) || null;
 }
 
+function openEventSheet(t){
+  openModal(`<div class="modal-handle"></div><h3>${tutEsc(t.name)}</h3>
+    <div class="modal-note">${fmtShort(parseDate(t.dueDate))} · ${t.startTime}–${t.endTime}<br>This is not a study block, so there is no focus session. Stackle plans study around it.</div>
+    <div class="modal-actions"><button class="btn btn-ghost" id="evEdit">✏️ Edit</button><button class="btn btn-ghost" id="evDel" style="color:var(--coral);">Delete</button><button class="btn btn-ghost" id="mClose">Close</button></div>`);
+  document.getElementById('evEdit').onclick=()=>{closeModal();openEditTaskModal(t);};
+  document.getElementById('evDel').onclick=()=>{closeModal();confirmDeleteTask(t.id);};
+}
+
 /* Edit a single calendar block: title, date, start time, duration, remarks */
 function openEditBlockModal(a){
   const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return;
@@ -2473,8 +2527,11 @@ function startFocusMode(a,t,ph){
   $('foPhase').textContent=ph||('Block · '+blockRange(a));
   $('foWarn').classList.remove('show');
   $('focusOverlay').classList.add('active');
-  document.addEventListener('visibilitychange',onFocusBlur);
-  window.addEventListener('blur',onFocusBlur);
+  document.addEventListener('visibilitychange',onFocusVisibility);
+  window.addEventListener('blur',onFocusAway);
+  window.addEventListener('focus',onFocusBack);
+  pomo.jots=[];document.getElementById('foJotText').value='';
+  getAudio(); // created on the student's tap, so the chime is allowed to play later
   startBeat();
   pomoStart('focus');
 }
@@ -2488,7 +2545,7 @@ function pomoStart(phase,msg){
   timerInterval=setInterval(pomoTick,250);
 }
 function pomoRemaining(){return pomo?Math.max(0,Math.ceil((pomo.endAt-Date.now())/1000)):0;}
-function pomoTick(){if(!pomo)return;updateFoTimer();if(pomoRemaining()<=0)pomoPhaseDone();}
+function pomoTick(){if(!pomo)return;if(awayAt&&Date.now()-awayAt>=AWAY_GRACE*1000)restartRound();updateFoTimer();if(pomoRemaining()<=0)pomoPhaseDone();}
 function updateFoTimer(){
   const r=pomoRemaining();
   const el=document.getElementById('foTimer');
@@ -2505,7 +2562,10 @@ function pomoRender(msg){
     :'Take a 20-minute break — walk around, eat something and rest your eyes.'+(left>0?' Your next focus session starts after.':'');
   $('foLabel').textContent=p==='focus'?'minutes of focus remaining':p==='break'?'break remaining':'long break remaining';
   $('foTimer').style.color=p==='focus'?'':p==='break'?'var(--mint)':'var(--sun)';
-  $('foDots').innerHTML=Array.from({length:pomo.total},(_,i)=>`<span class="${i<pomo.done?'on':(i===pomo.done&&p==='focus'?'cur':'')}"></span>`).join('');
+  $('foDots').innerHTML=Array.from({length:pomo.total},(_,i)=>`<span class="${i<pomo.done?'on':(i===pomo.done&&p==='focus'?'cur':'')}">${TOMATO}</span>`).join('');
+  $('foDots').setAttribute('aria-label',pomo.done+' of '+pomo.total+' focus rounds done');
+  $('foJotBtn').hidden=p!=='focus';if(p!=='focus')showJot(false);
+  if(p!=='focus'&&pomo.jots.length)msg=(msg||'')+'<br><br>📝 <b>For your break:</b><br>'+pomo.jots.map(tutEsc).join('<br>');
   $('foMsg').innerHTML=msg||'';
   $('foMsg').style.display=msg?'block':'none';
   $('foSkip').style.display=p==='focus'?'none':'inline-block';
@@ -2522,7 +2582,7 @@ function completePomodoro(a){
 }
 function pomoPhaseDone(){
   clearInterval(timerInterval);
-  pomoSignal();
+  if(pomo.phase==='focus'){clearAway();pomoChime();}else pomoSignal();
   if(pomo.phase==='focus'){
     pomo.done++;
     completePomodoro(pomo.a);
@@ -2549,21 +2609,88 @@ function pomoFinish(){
   showToast('🎉 Study block complete — great focus!');
   if(t&&t.type==='exam')setTimeout(()=>openQuizModal(a),600); // quiz once the whole block is done
 }
-function onFocusBlur(){
-  // Leaving the screen only costs you during a focus round (breaks are free): the 25 minutes restart.
-  if(!pomo||pomo.phase!=='focus'||!document.getElementById('focusOverlay').classList.contains('active'))return;
+// Leaving Stackle during a focus round starts a 10-second countdown; the round only restarts if it runs out.
+const AWAY_GRACE=10;
+let awayAt=0,awayTimer=null;
+const pageTitle=document.title;
+function onFocusAway(){
+  if(awayAt||!pomo||pomo.phase!=='focus'||!document.getElementById('focusOverlay').classList.contains('active'))return;
+  awayAt=Date.now();
+  document.getElementById('foAway').hidden=false;
+  awayTick();awayTimer=setInterval(awayTick,250);
+  pomoSignal();
+}
+function awayTick(){
+  if(!awayAt)return;
+  const left=Math.ceil(AWAY_GRACE-(Date.now()-awayAt)/1000);
+  if(left<=0){restartRound();return;}
+  document.getElementById('foAwayNum').textContent=left;
+  document.title='⚠️ Come back! '+left; // visible on the browser tab while the page is hidden
+}
+function clearAway(){
+  awayAt=0;clearInterval(awayTimer);document.title=pageTitle;
+  document.getElementById('foAway').hidden=true;
+}
+function restartRound(){
+  clearAway();
   pomo.endAt=Date.now()+POMO_FOCUS*1000;
   updateFoTimer();
   const w=document.getElementById('foWarn');w.classList.add('show');
-  clearTimeout(onFocusBlur._t);onFocusBlur._t=setTimeout(()=>w.classList.remove('show'),4000);
+  clearTimeout(restartRound._t);restartRound._t=setTimeout(()=>w.classList.remove('show'),8000);
 }
+function onFocusBack(){
+  if(!awayAt)return;
+  if(Date.now()-awayAt>=AWAY_GRACE*1000)restartRound();else{clearAway();showToast('Welcome back! Keep going 💪');}
+}
+function onFocusVisibility(){
+  if(document.visibilityState==='hidden')onFocusAway();else if(document.hasFocus())onFocusBack();
+}
+// One audio context for the whole app
+let audioCtx=null;
+function getAudio(){
+  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;audioCtx=audioCtx||new C();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx;}catch(e){return null;}
+}
+// A rising four-note bell for a finished focus round
+function pomoChime(){
+  try{if(navigator.vibrate&&(!navigator.userActivation||navigator.userActivation.hasBeenActive))navigator.vibrate([150,80,150,80,250]);}catch(e){}
+  const c=getAudio();if(!c)return;
+  [523.25,659.25,783.99,1046.5].forEach((f,i)=>{
+    [[f,.16],[f*2,.04]].forEach(([freq,vol])=>{
+      const o=c.createOscillator(),g=c.createGain(),at=c.currentTime+i*.17;
+      o.type='sine';o.frequency.value=freq;o.connect(g);g.connect(c.destination);
+      g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.02);g.gain.exponentialRampToValueAtTime(.0001,at+1.1);
+      o.start(at);o.stop(at+1.15);
+    });
+  });
+}
+// Things that pop into the student's head go to Quick Notes, to be done in the break
+function saveJot(){
+  const box=document.getElementById('foJotText'),text=box.value.trim();
+  if(!text||!pomo)return;
+  const line='• '+text.replace(/\s*\n\s*/g,' ');
+  ud.notes=(ud.notes?ud.notes.replace(/\s+$/,'')+'\n':'')+line;
+  pomo.jots.push(text);
+  ['dsbNotes','notesTA'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=ud.notes;});
+  saveCurrentData();
+  box.value='';showJot(false);
+  showToast('Saved to Notes. Now back to focus 💪');
+}
+function showJot(open){
+  document.getElementById('foJot').hidden=!open;
+  document.getElementById('foJotBtn').setAttribute('aria-expanded',String(open));
+  if(open)document.getElementById('foJotText').focus();
+}
+document.getElementById('foJotBtn').onclick=()=>showJot(document.getElementById('foJot').hidden);
+document.getElementById('foJotSave').onclick=saveJot;
 function exitFocusMode(){
   stopBeat();
   clearInterval(timerInterval);
   document.getElementById('focusOverlay').classList.remove('active');
   document.getElementById('foTimer').style.color='';
-  document.removeEventListener('visibilitychange',onFocusBlur);
-  window.removeEventListener('blur',onFocusBlur);
+  document.removeEventListener('visibilitychange',onFocusVisibility);
+  window.removeEventListener('blur',onFocusAway);
+  window.removeEventListener('focus',onFocusBack);
+  clearAway();showJot(false);
   focusAssignment=null;pomo=null;
 }
 document.getElementById('foSkip').onclick=()=>{
@@ -2586,7 +2713,7 @@ function checkBlockStartPrompt(){
   if(old&&Number(old.dataset.endMin)<=nowMin){hidePomoPrompt();} // the block ended while the card was up
   if(pomo||old)return;                                          // already focusing, or a card is already showing
   if(typeof tutorialActive==='function'&&tutorialActive())return;
-  const a=assignments.find(x=>x.date===todayK&&nowMin>=blockStartMin(x)&&nowMin<blockEndMin(x)&&countDone(x)<x.len&&!promptedBlocks.has(x.id));
+  const a=assignments.find(x=>x.date===todayK&&nowMin>=blockStartMin(x)&&nowMin<blockEndMin(x)&&countDone(x)<x.len&&!x.event&&!promptedBlocks.has(x.id));
   if(!a)return;
   const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return;
   promptedBlocks.add(a.id);
@@ -2704,7 +2831,7 @@ function renderTasksSheet(body){
 
   const todayStr = dateKey(new Date());
   const activeTasks  = variableTasks.filter(t=>t.dueDate>=todayStr);
-  const overdueTasks = variableTasks.filter(t=>t.dueDate<todayStr);
+  const overdueTasks = variableTasks.filter(t=>t.dueDate<todayStr&&t.type!=='event'); // a past party isn't overdue
 
   if(!variableTasks.length){
     html+=`<div style="text-align:center;padding:48px 20px;color:var(--ink-faint);font-size:14px;">
@@ -2793,7 +2920,7 @@ function buildTasksTable(taskList, overdue){
           <span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
             background:${isExam?'var(--coral-soft)':'var(--lav-soft)'};
             color:${isExam?'var(--coral-text)':'var(--lav-text)'};">
-            ${isExam?'Exam / Test':'Task / HW'}
+            ${isExam?'Exam / Test':t.type==='event'?'Other':'Task / HW'}
           </span>
         </td>
         <td style="padding:11px 12px;white-space:nowrap;font-size:13px;${overdue?'color:var(--coral);font-weight:600;':''}">${t.dueDate}</td>
@@ -3292,6 +3419,7 @@ function renderProfileSheet(body){
     <div class="js-friends"></div>
     <div class="add-friend-row"><input id="addFriendInp" placeholder="Friend's username" autocapitalize="none"><button id="addFriendBtn">Send request</button></div>
     <button type="button" class="invite-btn" id="inviteBtn">📨 Invite friends with a link</button>`;
+  html+=`<button type="button" class="invite-btn js-parent">👪 Weekly parent report</button>`;
   if(!isInstalled())html+=`<button type="button" class="invite-btn js-install">📲 Install Stackle on this device</button>`;
   html+=`<button class="logout-btn" id="logoutBtn">Log out</button>`;
   body.innerHTML=html;
@@ -3498,6 +3626,89 @@ function openBlockedModal(){
   document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{b.disabled=true;if(await unblockStudent(b.dataset.unblock))openBlockedModal();else b.disabled=false;});
 }
 
+/* ---------- weekly parent report and view-only calendar link ----------
+   parentViews/{token} {owner,dataJson,updatedAt}: anyone holding the long random token can read it, nobody can list
+   them. It holds the calendar and this week's numbers, never notes, friends or the password. The student turns it
+   on and off; parent.html draws it. One "focus block" = one 30-minute unit = one 25-minute round. */
+function weekReport(){
+  const now=new Date(),todayK=dateKey(now),mon=mondayOf(now);
+  const days=Array.from({length:7},(_,i)=>dateKey(addDays(mon,i)));
+  let scheduled=0,done=0,tomatoes=0,free=0;
+  assignments.forEach(a=>{if(!a.event&&days.includes(a.date)){scheduled+=a.len;done+=countDone(a);}});
+  days.forEach(k=>{
+    scheduled+=missedUnits[k]||0;
+    tomatoes+=tomatoesOf(stickers[k]).length;
+    if(k>todayK)return;
+    const fx=fixedOcc(dayIdx(k)),tx=gridForDate(k,assignments).tx;
+    for(let i=STUDY_S;i<STUDY_E;i++)if(!fx[i]&&!(tx[i]&&tx[i].event))free++;
+  });
+  return{from:days[0],to:days[6],scheduled,done,tomatoes,
+    donePct:scheduled?Math.round(done/scheduled*100):0,
+    studyMin:done*30,freeMin:free*30,freePct:free?Math.min(100,Math.round(done/free*100)):0};
+}
+function reportText(){
+  const r=weekReport(),d=k=>parseDate(k).toLocaleDateString('en-SG',{day:'numeric',month:'short'});
+  return['📊 Stackle weekly report: '+currentUser.displayName,
+    'Week of '+d(r.from)+' to '+d(r.to)+' (up to today)','',
+    '🎯 Focus blocks scheduled: '+r.scheduled,
+    '🍅 Tomatoes earned: '+r.tomatoes,
+    '✅ Scheduled blocks completed: '+(r.scheduled?r.donePct+'% ('+r.done+' of '+r.scheduled+')':'nothing scheduled yet'),
+    '⏱️ Free time spent studying: '+r.freePct+'% ('+fmtHrs(r.studyMin)+' of '+fmtHrs(r.freeMin)+')']
+    .concat(parentToken?['','📅 My calendar (view only):',parentLink()]:[]).join('\n');
+}
+function parentLink(){return location.origin+'/parent.html?t='+parentToken;}
+function parentSnapshot(){
+  const mon=mondayOf(new Date()),from=dateKey(addDays(mon,-7)),to=dateKey(addDays(mon,27));
+  const blocks=assignments.filter(a=>a.date>=from&&a.date<=to).map(a=>{
+    const t=variableTasks.find(x=>x.id===a.taskId);if(!t)return null;
+    return{date:a.date,start:minLabel(blockStartMin(a)),end:a.event?t.endTime:minLabel(blockEndMin(a)),title:(t.type==='exam'?'Study for ':'')+t.name,
+      event:!!a.event,done:!a.event&&countDone(a)===a.len};
+  }).filter(Boolean);
+  return{name:currentUser.displayName,from,to,report:weekReport(),blocks,
+    fixed:fixedSchedules.map(f=>({name:f.name,days:f.days,start:f.start,end:f.end}))};
+}
+let lastParentJson='';
+async function publishParentView(){
+  if(!CLOUD||!currentUser||!parentToken)return false;
+  const json=JSON.stringify(parentSnapshot());
+  if(json===lastParentJson)return true;
+  try{
+    await fbDb.collection('parentViews').doc(parentToken).set({owner:currentUser.username,dataJson:json,updatedAt:Date.now()});
+    lastParentJson=json;return true;
+  }catch(e){console.warn('Stackle parent view not updated',e);return false;}
+}
+function openParentModal(){
+  const text=reportText();
+  openModal(`<div class="modal-handle"></div><h3>Weekly parent report</h3>
+    <div class="modal-note">Check it, then send it to your parent on WhatsApp.</div>
+    <textarea class="invite-msg" id="prText" rows="11" readonly aria-label="Report message">${tutEsc(text)}</textarea>
+    <a class="btn invite-wa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+    <div class="modal-note" style="margin-top:10px;">${!CLOUD?'A calendar link needs cloud sync, which is off in this copy.'
+      :parentToken?'The view-only link is <b>on</b>. Anyone who has it can see your calendar and these numbers, but cannot change anything.'
+      :'You can add a view-only link to your calendar. Parents see your tasks, fixed schedule and events, not your notes or friends. Anyone who has the link can open it.'}</div>
+    ${CLOUD?`<button type="button" class="invite-btn" id="prLink">${parentToken?'Turn the link off':'Add a view-only calendar link'}</button>`:''}
+    <div class="modal-actions"><button class="btn btn-accent" id="prCopy">Copy report</button><button class="btn btn-ghost" id="mClose">Close</button></div>`);
+  document.getElementById('prCopy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(text);showToast('Report copied.');}
+    catch(e){const el=document.getElementById('prText');el.focus();el.select();showToast('Press and hold the message to copy it.');}
+  };
+  const btn=document.getElementById('prLink');
+  if(btn)btn.onclick=async()=>{
+    btn.disabled=true;
+    if(parentToken){
+      try{await fbDb.collection('parentViews').doc(parentToken).delete();}
+      catch(e){showToast(friendErr(e));btn.disabled=false;return;}
+      parentToken='';lastParentJson='';saveCurrentData();showToast('Link turned off. The old link no longer works.');
+    }else{
+      parentToken=Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('');
+      if(!await publishParentView()){parentToken='';showToast('Could not create the link. Try again later.');btn.disabled=false;return;}
+      saveCurrentData();
+    }
+    openParentModal();
+  };
+}
+document.addEventListener('click',e=>{if(e.target.closest('.js-parent'))openParentModal();});
+
 /* ---------- password and account deletion ---------- */
 // Proves it is really the account owner; Firebase also demands this before a password change or deletion.
 async function confirmPassword(password){
@@ -3541,6 +3752,7 @@ async function eraseAccountData(me){
   await fbDb.collection('directory').doc(me.username).delete();
   await statusRef(me.username).delete();
   await profileRef(me.username).delete();
+  if(parentToken)await fbDb.collection('parentViews').doc(parentToken).delete();
   await fbDb.collection('users').doc(me.uid).delete();
   await fbAuth.currentUser.delete();
 }
@@ -3610,7 +3822,10 @@ function openAddTask(ds,slot){
       <div class="field"><label>Start time</label><input id="qtStart" type="time" value="${slotToTime(adjSlot)}"></div>
       <div class="field"><label>End time</label><input id="qtEnd" type="time" value="${adjSlot+1>=SLOTS?'23:59':slotToTime(adjSlot+1)}"></div>
     </div>
-    <div class="inline-row"><div class="field"><label>Colour</label><input id="qtColor" type="color" value="${color}" style="height:42px;"></div></div>
+    <div class="inline-row">
+      <div class="field" style="flex:2;"><label>Type</label><select id="qtType"><option value="task">Task / Homework</option><option value="event">Others (party…): no focus</option></select></div>
+      <div class="field"><label>Colour</label><input id="qtColor" type="color" value="${color}" style="height:42px;"></div>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-accent" id="qtAdd">Add to calendar</button>
       <button class="btn btn-ghost" id="mClose">Cancel</button>
@@ -3626,7 +3841,9 @@ function openAddTask(ds,slot){
     if(len<1){showToast('That block would run past midnight.');return;}
     const dMin=len*30;
     const fs=Math.floor(startMin/30); // placed exactly where typed — overlap with other blocks is allowed
-    const t={id:uid(),name,type:'task',dueDate:ds,durationMin:dMin,startTime:stV,endTime:enV,sessions:1,priority:variableTasks.length+1,color:col};
+    const type=document.getElementById('qtType').value;
+    const t={id:uid(),name,type,dueDate:ds,durationMin:dMin,startTime:stV,endTime:enV,sessions:1,priority:variableTasks.length+1,color:col};
+    if(type==='event'){variableTasks.push(t);closeModal();runScheduler();saveCurrentData();refreshTasksView();showToast('Added to your calendar.');return;}
     variableTasks.push(t);
     const blk={id:uid(),taskId:t.id,date:ds,startSlot:fs,off:startMin%30,len,sessionIndex:0,phase:'task',overdue:false,manual:true};
     assignments.push(blk);
@@ -4445,6 +4662,7 @@ function openEditTaskModal(task){
     color:TASK_PALETTE[variableTasks.length%TASK_PALETTE.length]};
   const isNew   = !variableTasks.find(x=>x.id===t.id);
   const isExam  = t.type==='exam';
+  const isEvent = t.type==='event';
   const hasKey  = !!getApiKey();
   const chapCount = examChaps(t).length;
   const chapMin   = isExam ? examChaps(t).reduce((s,c)=>s+chapTotalMin(c),0) : 0;
@@ -4493,7 +4711,12 @@ function openEditTaskModal(task){
     </div>` : ''}
     <button class="btn btn-ghost" id="editChapsBtn" style="margin-bottom:10px;font-size:13px;">
       📝 ${chapCount>0?`Edit chapters (${chapCount})`:'Add chapters'}<span style="font-size:11px;color:var(--ink-faint);"> ${chapMin?fmtHrs(chapMin)+' total':''}</span>
-    </button>` : `
+    </button>` : isEvent ? `
+    <div class="inline-row">
+      <div class="field"><label>Start time</label><input id="etStart" type="time" value="${t.startTime||'18:00'}"></div>
+      <div class="field"><label>End time</label><input id="etEnd" type="time" value="${t.endTime||'20:00'}"></div>
+    </div>
+    <div style="font-size:11.5px;color:var(--ink-faint);margin:-4px 0 12px;line-height:1.45;">Goes on your calendar with no focus session. Stackle plans study around it.</div>` : `
     <div class="inline-row">
       <div class="field"><label>Time needed (hours)</label><input id="etHours" type="number" min="0.5" step="0.5" value="${+((Number(t.durationMin)||60)/60).toFixed(2)}"></div>
       <div class="field"><label>Split into sessions</label><input id="etSes" type="number" min="1" value="${t.sessions||1}"></div>
@@ -4506,16 +4729,17 @@ function openEditTaskModal(task){
     <div class="inline-row" style="align-items:flex-end;">
       <div class="field" style="flex:2;"><label>Type</label>
         <select id="etType">
-          <option value="task"  ${!isExam?'selected':''}>Task / Homework</option>
+          <option value="task"  ${!isExam&&!isEvent?'selected':''}>Task / Homework</option>
           <option value="exam"  ${isExam ?'selected':''}>Exam / Test revision</option>
+          <option value="event" ${isEvent?'selected':''}>Others (party, outing…)</option>
         </select>
       </div>
-      <div class="field" style="flex:1;"><label>Priority</label><input id="etPri" type="number" min="1" value="${t.priority||1}"></div>
+      <div class="field" style="flex:1;${isEvent?'display:none;':''}"><label>Priority</label><input id="etPri" type="number" min="1" value="${t.priority||1}"></div>
       <div class="field" style="flex:0 0 42px;"><label style="white-space:nowrap;">Colour</label>
         <input id="etColor" type="color" value="${t.color}" style="width:42px;height:38px;padding:2px;border-radius:9px;cursor:pointer;">
       </div>
     </div>
-    <div class="field"><label>${isExam?'Exam date':'Due date'}</label><input id="etDue" type="date" value="${t.dueDate}"></div>
+    <div class="field"><label>${isExam?'Exam date':isEvent?'Date':'Due date'}</label><input id="etDue" type="date" value="${t.dueDate}"></div>
     ${aiPanel}
     <div class="modal-actions">
       <button class="btn btn-accent" id="etSave">${isNew?'Add to schedule':'Save changes'}</button>
@@ -4720,7 +4944,12 @@ function openEditTaskModal(task){
     t.priority= Number(document.getElementById('etPri').value)||1;
     t.color   = document.getElementById('etColor').value;
     t.type    = document.getElementById('etType').value;
-    if(t.type!=='exam'){
+    if(t.type==='event'){
+      const st=document.getElementById('etStart').value,en=document.getElementById('etEnd').value;
+      if(!t.dueDate||!st||!en||timeToMin(en)<=timeToMin(st)){showToast('Pick a date, and an end time after the start.');return;}
+      t.startTime=st;t.endTime=en;t.durationMin=timeToMin(en)-timeToMin(st);t.sessions=1;
+      if(t.name==='Task')t.name='Event';
+    }else if(t.type!=='exam'){
       const hrs=Number(document.getElementById('etHours')?.value)||1;
       t.durationMin=Math.max(30,Math.round(hrs*2)*30); // total time needed, in 30-min steps
       t.sessions=Math.max(1,Number(document.getElementById('etSes')?.value)||1);
@@ -4971,6 +5200,7 @@ function openSettingsModal(){
     <div style="font-size:11.5px;color:var(--ink-faint);margin-bottom:10px;">${CLOUD?(STUDY_AI_ENABLED?'☁️ Your schedule, quizzes and stickers sync across devices. AI keys stay on this device only.':'☁️ Your schedule and stickers sync across devices.'):'💾 Cloud sync is off — data is saved in this browser only.'}</div>
     <div class="account-box">
       <div class="account-title">Account and privacy</div>
+      <button type="button" class="account-row js-parent">👪 Weekly parent report</button>
       <button type="button" class="account-row" id="setPassword">🔑 Change password</button>
       <button type="button" class="account-row" id="setBlocked">🚫 Blocked students${blockedByMe.length?' ('+blockedByMe.length+')':''}</button>
       <a class="account-row" href="/privacy.html" target="_blank" rel="noopener">📄 Privacy policy and your data</a>
@@ -5657,7 +5887,7 @@ function renderTutorial(){
       <div class="tut-row"><button class="tut-ghost" data-act="back">← Back</button>
         <button class="tut-primary" data-act="next">Next →</button></div>`;
   }else if(s===3){
-    const list=variableTasks.map(t=>`<li>✓ <b>${tutEsc(t.name)}</b> · ${t.type==='exam'?'Exam':'Task'} · due ${tutEsc(t.dueDate)}</li>`).join('');
+    const list=variableTasks.map(t=>`<li>✓ <b>${tutEsc(t.name)}</b> · ${t.type==='exam'?'Exam':t.type==='event'?'Event':'Task'} · due ${tutEsc(t.dueDate)}</li>`).join('');
     inner=`<div class="tut-dots">${dots}</div><div class="tut-kicker">Step 3 of 3</div>
       <h3>Your tasks &amp; exams</h3>
       <p>Add homework or assignments with a due date and the hours they need. For exams, add the chapters you need to revise. ${STUDY_AI_ENABLED?'You can also load them from the built-in MOE syllabus library. ':''}Stackle spreads study blocks through your free time before each deadline.</p>
