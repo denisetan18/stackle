@@ -65,6 +65,7 @@ button{font-family:inherit;cursor:pointer;}
 input,select,textarea{font-family:inherit;color:var(--ink);}
 
 /* ===== LOGIN ===== */
+.best-on{text-align:center;font-size:12.5px;font-weight:600;color:var(--ink-soft);background:var(--sun-soft);border-radius:10px;padding:7px 10px;margin-bottom:14px;}
 .login-help{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--ink-soft);}
 .login-legal{margin-top:14px;text-align:center;font-size:11.5px;line-height:1.5;color:var(--ink-faint);}
 .login-legal a{color:var(--ink-soft);font-weight:600;}
@@ -522,6 +523,7 @@ table.ch-table input:focus{border-color:var(--lav);outline:none;background:var(-
       <h1>Stackle</h1>
     </div>
     <div class="login-invite" id="loginInvite" style="display:none;"></div>
+    <div class="best-on">💻 Stackle works best on a computer.</div>
     <div class="login-tabs">
       <button class="login-tab active" id="ltLogin">Log in</button>
       <button class="login-tab" id="ltSignup">Sign up</button>
@@ -2366,7 +2368,7 @@ function openBlockSheet(a){
     const durLabel = a.len*30<60 ? (a.len*30)+'-min' : (((a.len*30)/60)%1===0?((a.len*30)/60):((a.len*30)/60).toFixed(1))+'-hour';
     body+=`<div style="background:var(--sun-soft);border-radius:12px;padding:14px;margin-bottom:12px;text-align:center;">
       <div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;">READY TO FOCUS?</div>
-      <div style="font-size:13px;color:var(--ink-soft);line-height:1.5;">Pomodoro style: <b>25 min focus + 5 min break</b>, ${a.len-done} round${a.len-done!==1?'s':''} in this block. Earn a 🍅 tomato for every 25 minutes, and a 20-min long break after 4 rounds. Stay on the focus screen to keep your progress.</div>
+      <div style="font-size:13px;color:var(--ink-soft);line-height:1.5;">Pomodoro style: <b>25 min focus + 5 min break</b>, ${a.len-done} round${a.len-done!==1?'s':''} in this block. Earn a 🍅 tomato for every 25 minutes, and a 20-min long break after 4 rounds. ${isHandheld()?'Your screen can lock; the timer keeps going.':'Stay on the focus screen to keep your progress.'}</div>
     </div>
     <button class="btn btn-accent" id="bsStartFocus">🎯 Start focus session</button>`;
   } else if(isPast){
@@ -2610,11 +2612,14 @@ function pomoFinish(){
   if(t&&t.type==='exam')setTimeout(()=>openQuizModal(a),600); // quiz once the whole block is done
 }
 // Leaving Stackle during a focus round starts a 10-second countdown; the round only restarts if it runs out.
+// Phones and tablets are trusted: a browser can't tell a locked screen from switching apps, and a face-down
+// phone that auto-locks must not lose the round. So the countdown applies to laptops and desktops only.
 const AWAY_GRACE=10;
+function isHandheld(){return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);}
 let awayAt=0,awayTimer=null;
 const pageTitle=document.title;
 function onFocusAway(){
-  if(awayAt||!pomo||pomo.phase!=='focus'||!document.getElementById('focusOverlay').classList.contains('active'))return;
+  if(isHandheld()||awayAt||!pomo||pomo.phase!=='focus'||!document.getElementById('focusOverlay').classList.contains('active'))return;
   awayAt=Date.now();
   document.getElementById('foAway').hidden=false;
   awayTick();awayTimer=setInterval(awayTick,250);
@@ -5858,6 +5863,7 @@ function renderTutorial(){
     inner=`<div style="font-size:42px;margin-bottom:6px;">🗓️</div>
       <h3>Welcome to Stackle, ${name}!</h3>
       <p>Let's set up your planner in 3 quick steps so Stackle can build a study schedule around your life:</p>
+      <div class="best-on">💻 Stackle works best on a computer.</div>
       <p style="text-align:left;margin:0 auto 14px;max-width:290px;color:var(--ink);"><b>1.</b> Your fixed schedule (sleep, school, CCA…)<br><b>2.</b> Your ideal study time each day<br><b>3.</b> Your tasks &amp; exams</p>
       <div class="field" style="text-align:left;"><label for="tutLevel">First, what level are you in?</label><select id="tutLevel">${levelOptions(studentLevel)}</select></div>
       <label class="check-row"><input type="checkbox" id="tutDiscover" ${discoverable||!discoverSeen?'checked':''}><span>${DISCOVER_LABEL}</span></label>
